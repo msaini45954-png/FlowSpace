@@ -1,15 +1,13 @@
-from django.shortcuts import render
 from django.db import DatabaseError, connection
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import AllowAny
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticated
 
-from .models import Task
-from .serializers import TaskSerializer
+from rest_framework import status, viewsets
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+
+from .models import Project, Task
+from .serializers import ProjectSerializer, TaskSerializer
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -42,6 +40,20 @@ def health_check(request):
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
+
+class ProjectViewSet(viewsets.ModelViewSet):
+    serializer_class = ProjectSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Project.objects.filter(
+            user=self.request.user
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     permission_classes = [IsAuthenticated]
@@ -49,7 +61,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Task.objects.filter(
             user=self.request.user
-        )
+        ).select_related("project")
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
