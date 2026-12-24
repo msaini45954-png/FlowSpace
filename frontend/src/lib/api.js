@@ -1,134 +1,171 @@
-
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
-).replace(/\/+$/, '')
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1"
+).replace(/\/+$/, "");
 
-let accessToken = null
-let csrfToken = null
-let sessionRestorePromise = null
+let accessToken = null;
+let csrfToken = null;
+let sessionRestorePromise = null;
 
 async function parseResponse(response) {
-  const text = await response.text()
-
-  let data = {}
+  const text = await response.text();
+  let data = {};
 
   if (text) {
     try {
-      data = JSON.parse(text)
+      data = JSON.parse(text);
     } catch {
-      data = { detail: text }
+      data = { detail: text };
     }
   }
 
   if (!response.ok) {
     const firstError = Object.values(data).flat(Infinity).find(
-      (value) => typeof value === 'string'
-    )
+      (value) => typeof value === "string",
+    );
 
     throw new Error(
-      data.detail || firstError || `Request failed (${response.status})`
-    )
+      data.detail || firstError || `Request failed (${response.status})`,
+    );
   }
 
-  return data
+  return data;
 }
 
-async function request(path, options = {}) {
-  const method = (options.method || 'GET').toUpperCase()
-  const headers = new Headers(options.headers || {})
+async function request(path, options = {}, hasRetried = false) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
 
   if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json')
+    headers.set("Content-Type", "application/json");
   }
 
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) {
-    headers.set('X-CSRFToken', csrfToken)
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
+    headers.set("X-CSRFToken", csrfToken);
   }
 
   if (options.authenticated && accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`)
+    headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
-    credentials: 'include',
-    body: options.body === undefined
-      ? undefined
-      : JSON.stringify(options.body),
-  })
+    credentials: "include",
+    body:
+      options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
 
-  return parseResponse(response)
+  // Access tokens are short-lived. Refresh once and retry authenticated calls.
+  if (response.status === 401 && options.authenticated && !hasRetried) {
+    try {
+      await authApi.refresh();
+      return request(path, options, true);
+    } catch (error) {
+      accessToken = null;
+      throw error;
+    }
+  }
+
+  return parseResponse(response);
 }
 
 async function ensureCsrfToken() {
-  if (csrfToken) return
+  if (csrfToken) return;
 
-  const data = await request('/auth/csrf/')
-  csrfToken = data.csrfToken
+  const data = await request("/auth/csrf/");
+  csrfToken = data.csrfToken;
 
   if (!csrfToken) {
-    throw new Error('Unable to initialize CSRF protection.')
+    throw new Error("Unable to initialize CSRF protection.");
   }
 }
 
 async function authenticate(endpoint, credentials) {
-  await ensureCsrfToken()
+  await ensureCsrfToken();
 
   const data = await request(`/auth/${endpoint}/`, {
-    method: 'POST',
+    method: "POST",
     body: credentials,
-  })
+  });
 
-  accessToken = data.access
+  accessToken = data.access;
 
   return {
     access: data.access,
     user: data.user,
-  }
+  };
 }
 
 export const authApi = {
   login(credentials) {
-    return authenticate('login', credentials)
+    return authenticate("login", credentials);
   },
 
   register(userData) {
-    return authenticate('register', userData)
+    return authenticate("register", userData);
   },
 
   async getMe() {
-    return request('/auth/me/', {
+    return request("/auth/me/", {
       authenticated: true,
-    })
+    });
   },
 
   async refresh() {
-    await ensureCsrfToken()
+    await ensureCsrfToken();
 
-    const data = await request('/auth/refresh/', {
-      method: 'POST',
+    const data = await request("/auth/refresh/", {
+      method: "POST",
       body: {},
-    })
+    });
 
-    accessToken = data.access
-    return data.access
+    accessToken = data.access;
+    return data.access;
   },
 
   async logout() {
     try {
-      await ensureCsrfToken()
+      await ensureCsrfToken();
 
-      await request('/auth/logout/', {
-        method: 'POST',
+      await request("/auth/logout/", {
+        method: "POST",
         body: {},
-      })
+      });
     } finally {
-      accessToken = null
-      sessionRestorePromise = null
+      accessToken = null;
+      sessionRestorePromise = null;
     }
   },
-}
+};
+
+export const taskApi = {
+  getTasks() {
+    return request("/tasks/", { authenticated: true });
+  },
+
+  createTask(taskData) {
+    return request("/tasks/", {
+      method: "POST",
+      authenticated: true,
+      body: taskData,
+    });
+  },
+
+  updateTask(taskId, updates) {
+    return request(`/tasks/${taskId}/`, {
+      method: "PATCH",
+      authenticated: true,
+      body: updates,
+    });
+  },
+
+  deleteTask(taskId) {
+    return request(`/tasks/${taskId}/`, {
+      method: "DELETE",
+      authenticated: true,
+    });
+  },
+};
 
 // Restore a previous login after the browser reloads.
 // The refresh token remains inside the backend's HttpOnly cookie.
@@ -136,21 +173,21 @@ export function restoreSession() {
   if (!sessionRestorePromise) {
     sessionRestorePromise = (async () => {
       try {
-        await ensureCsrfToken()
+        await ensureCsrfToken();
 
-        const access = await authApi.refresh()
-        const profile = await authApi.getMe()
+        const access = await authApi.refresh();
+        const profile = await authApi.getMe();
 
         return {
           access,
           user: profile.user,
-        }
+        };
       } catch {
-        accessToken = null
-        return null
+        accessToken = null;
+        return null;
       }
-    })()
+    })();
   }
 
-  return sessionRestorePromise
+  return sessionRestorePromise;
 }

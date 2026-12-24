@@ -26,12 +26,13 @@ import {
   Target,
   Timer,
   TrendingUp,
+  Trash2,
   X,
   LogOut,
 } from "lucide-react";
 import "./dashboard.css";
 import AuthPage from "./components/AuthPage";
-import { authApi, restoreSession } from "./lib/api";
+import { authApi, taskApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -41,7 +42,7 @@ const navigation = [
     label: "Workspace",
     items: [
       { id: "overview", label: "Overview", icon: LayoutDashboard },
-      { id: "tasks", label: "My tasks", icon: ListTodo, count: "8" },
+      { id: "tasks", label: "My tasks", icon: ListTodo },
       { id: "projects", label: "Projects", icon: FolderKanban },
       { id: "documents", label: "Documents", icon: Files },
       { id: "calendar", label: "Calendar", icon: CalendarDays },
@@ -57,40 +58,56 @@ const navigation = [
   },
 ];
 
-const initialTasks = [
-  {
-    id: 1,
-    title: "Review Q4 project roadmap",
-    project: "Website redesign",
-    due: "Today",
-    priority: "High",
-    done: false,
-  },
-  {
-    id: 2,
-    title: "Prepare weekly progress update",
-    project: "Personal",
-    due: "Today",
-    priority: "Medium",
-    done: false,
-  },
-  {
-    id: 3,
-    title: "Organize reference documents",
-    project: "Personal",
-    due: "Tomorrow",
-    priority: "Low",
-    done: false,
-  },
-  {
-    id: 4,
-    title: "Finalize homepage wireframes",
-    project: "Website redesign",
-    due: "Yesterday",
-    priority: "High",
-    done: true,
-  },
-];
+function formatTaskDueDate(dueDate) {
+  if (!dueDate) return "No due date";
+
+  const date = new Date(dueDate);
+  if (Number.isNaN(date.getTime())) return "No due date";
+
+  const today = new Date();
+  const dueDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dayDifference = Math.round((dueDay - todayDay) / 86400000);
+
+  if (dayDifference === 0) return "Today";
+  if (dayDifference === 1) return "Tomorrow";
+  if (dayDifference === -1) return "Yesterday";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+  }).format(date);
+}
+
+function toApiDueDate(dueOption) {
+  const daysToAdd = {
+    Today: 0,
+    Tomorrow: 1,
+    "In 3 days": 3,
+    "Next week": 7,
+  }[dueOption] ?? 1;
+
+  const date = new Date();
+  date.setDate(date.getDate() + daysToAdd);
+  date.setHours(9, 0, 0, 0);
+  return date.toISOString();
+}
+
+function mapTaskFromApi(apiTask) {
+  const priority = apiTask.priority || "medium";
+
+  return {
+    id: apiTask.id,
+    title: apiTask.title,
+    description: apiTask.description || "",
+    project: "My workspace",
+    due: formatTaskDueDate(apiTask.due_date),
+    dueDate: apiTask.due_date,
+    priority: priority.charAt(0).toUpperCase() + priority.slice(1),
+    status: apiTask.status || "pending",
+    done: apiTask.status === "completed",
+  };
+}
 
 const projects = [
   {
@@ -392,7 +409,7 @@ function StatCard({ title, value, detail, trend, icon: Icon, tone }) {
   );
 }
 
-function TaskRow({ task, onToggle }) {
+function TaskRow({ task, onToggle, onDelete }) {
   return (
     <div className={`task-row ${task.done ? "task-done" : ""}`}>
       <button
@@ -417,9 +434,11 @@ function TaskRow({ task, onToggle }) {
       </span>
       <button
         className="task-more"
-        aria-label={`More options for ${task.title}`}
+        onClick={() => onDelete(task.id)}
+        aria-label={`Delete ${task.title}`}
+        title="Delete task"
       >
-        <MoreHorizontal size={17} />
+        <Trash2 size={16} />
       </button>
     </div>
   );
@@ -494,16 +513,22 @@ function ProjectCard({ project }) {
   );
 }
 
-function AddTaskModal({ onClose, onAdd }) {
+function AddTaskModal({ onClose, onAdd, saving, error }) {
   const [title, setTitle] = useState("");
-  const [project, setProject] = useState("Personal");
-  const [priority, setPriority] = useState("Medium");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("medium");
   const [due, setDue] = useState("Tomorrow");
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!title.trim()) return;
-    onAdd({ title: title.trim(), project, priority, due });
+    if (!title.trim() || saving) return;
+
+    await onAdd({
+      title: title.trim(),
+      description: description.trim(),
+      priority,
+      due,
+    });
   }
 
   return (
@@ -511,7 +536,7 @@ function AddTaskModal({ onClose, onAdd }) {
       className="modal-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !saving) onClose();
       }}
     >
       <section
@@ -529,6 +554,7 @@ function AddTaskModal({ onClose, onAdd }) {
             className="icon-button"
             onClick={onClose}
             aria-label="Close dialog"
+            disabled={saving}
           >
             <X size={19} />
           </button>
@@ -542,62 +568,64 @@ function AddTaskModal({ onClose, onAdd }) {
               onChange={(event) => setTitle(event.target.value)}
               placeholder="What needs to get done?"
               required
-              maxLength={120}
+              maxLength={200}
+              disabled={saving}
+            />
+          </label>
+          <label className="form-field">
+            <span>Description (optional)</span>
+            <input
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Add a few details"
+              disabled={saving}
             />
           </label>
           <div className="form-grid">
-            <label className="form-field">
-              <span>Project</span>
-              <select
-                value={project}
-                onChange={(event) => setProject(event.target.value)}
-              >
-                <option>Personal</option>
-                <option>Website redesign</option>
-                <option>Learning roadmap</option>
-              </select>
-            </label>
             <label className="form-field">
               <span>Priority</span>
               <select
                 value={priority}
                 onChange={(event) => setPriority(event.target.value)}
+                disabled={saving}
               >
-                <option>Low</option>
-                <option>Medium</option>
-                <option>High</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Due date</span>
+              <select
+                value={due}
+                onChange={(event) => setDue(event.target.value)}
+                disabled={saving}
+              >
+                <option>Today</option>
+                <option>Tomorrow</option>
+                <option>In 3 days</option>
+                <option>Next week</option>
               </select>
             </label>
           </div>
-          <label className="form-field">
-            <span>Due date</span>
-            <select
-              value={due}
-              onChange={(event) => setDue(event.target.value)}
-            >
-              <option>Today</option>
-              <option>Tomorrow</option>
-              <option>In 3 days</option>
-              <option>Next week</option>
-            </select>
-          </label>
+          {error && <p className="modal-footnote" role="alert">{error}</p>}
           <div className="modal-actions">
             <button
               type="button"
               className="button-secondary"
               onClick={onClose}
+              disabled={saving}
             >
               Cancel
             </button>
-            <button type="submit" className="button-primary">
+            <button type="submit" className="button-primary" disabled={saving}>
               <Plus size={16} />
-              Create task
+              {saving ? "Saving..." : "Create task"}
             </button>
           </div>
         </form>
         <p className="modal-footnote">
-          Demo mode · this task is currently stored in this browser session
-          only.
+          Tasks are saved to your FlowSpace account.
         </p>
       </section>
     </div>
@@ -671,6 +699,9 @@ function Dashboard({
   search,
   onNavigate,
   onShowAllTasks,
+  onDeleteTask,
+  taskLoading,
+  taskError,
 }) {
   const filteredTasks = useMemo(
     () =>
@@ -706,10 +737,11 @@ function Dashboard({
       <div className="demo-notice">
         <Sparkles size={15} />
         <span>
-          You're viewing sample workspace data. Your changes are temporary until
-          backend persistence is connected.
+          Your tasks are synced with your account. Projects, documents and productivity
+          insights are still preview data while those modules are being built.
         </span>
       </div>
+      {taskError && <p className="demo-footnote" role="alert">{taskError}</p>}
 
       <section className="stats-grid" aria-label="Workspace summary">
         <StatCard
@@ -722,7 +754,7 @@ function Dashboard({
         />
         <StatCard
           title="Completed"
-          value={String(completedCount + 12).padStart(2, "0")}
+          value={String(completedCount).padStart(2, "0")}
           detail="Across your workspace"
           trend="8%"
           icon={CheckCircle2}
@@ -768,11 +800,22 @@ function Dashboard({
             <span>Upcoming</span>
           </div>
           <div className="task-list">
-            {filteredTasks.slice(0, 4).map((task) => (
-              <TaskRow task={task} key={task.id} onToggle={onToggleTask} />
-            ))}
-            {filteredTasks.length === 0 && (
-              <div className="empty-search">No tasks match “{search}”.</div>
+            {taskLoading ? (
+              <div className="empty-search">Loading your tasks...</div>
+            ) : (
+              filteredTasks.slice(0, 4).map((task) => (
+                <TaskRow
+                  task={task}
+                  key={task.id}
+                  onToggle={onToggleTask}
+                  onDelete={onDeleteTask}
+                />
+              ))
+            )}
+            {!taskLoading && filteredTasks.length === 0 && (
+              <div className="empty-search">
+                {search ? `No tasks match “${search}”.` : "No tasks yet. Create your first task."}
+              </div>
             )}
           </div>
           <button className="add-inline-button" onClick={onAddTask}>
@@ -872,18 +915,27 @@ function Dashboard({
       </section>
       <div className="dashboard-footer">
         <span>FlowSpace workspace overview</span>
-        <span>Sample data · Local preview</span>
+        <span>Tasks · Synced with your account</span>
       </div>
     </>
   );
 }
 
-function TasksPage({ tasks, onToggleTask, onAddTask, search }) {
+function TasksPage({
+  tasks,
+  onToggleTask,
+  onDeleteTask,
+  onAddTask,
+  search,
+  taskLoading,
+  taskError,
+}) {
   const filteredTasks = tasks.filter((task) =>
     `${task.title} ${task.project}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
+
   return (
     <div className="tasks-page">
       <div className="page-heading-row">
@@ -897,23 +949,34 @@ function TasksPage({ tasks, onToggleTask, onAddTask, search }) {
           New task
         </button>
       </div>
+      {taskError && <p className="demo-footnote" role="alert">{taskError}</p>}
       <div className="panel full-task-panel">
         <div className="panel-heading">
           <div>
             <h2>All tasks</h2>
-            <p>{filteredTasks.length} tasks in this preview</p>
+            <p>{filteredTasks.length} tasks</p>
           </div>
         </div>
-        {filteredTasks.map((task) => (
-          <TaskRow task={task} key={task.id} onToggle={onToggleTask} />
-        ))}
-        {filteredTasks.length === 0 && (
-          <div className="empty-search">No tasks found.</div>
+        {taskLoading ? (
+          <div className="empty-search">Loading your tasks...</div>
+        ) : (
+          filteredTasks.map((task) => (
+            <TaskRow
+              task={task}
+              key={task.id}
+              onToggle={onToggleTask}
+              onDelete={onDeleteTask}
+            />
+          ))
+        )}
+        {!taskLoading && filteredTasks.length === 0 && (
+          <div className="empty-search">
+            {search ? "No tasks found." : "You haven't created any tasks yet."}
+          </div>
         )}
       </div>
       <p className="demo-footnote">
-        Task changes are temporary in this preview and are not saved to
-        PostgreSQL yet.
+        Your task changes are saved to your FlowSpace account.
       </p>
     </div>
   );
@@ -921,7 +984,7 @@ function TasksPage({ tasks, onToggleTask, onAddTask, search }) {
 
 export default function App() {
   const [active, setActive] = useState("overview");
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState([]);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -931,6 +994,9 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
   const [authError, setAuthError] = useState('')
+  const [taskLoading, setTaskLoading] = useState(false)
+  const [taskSaving, setTaskSaving] = useState(false)
+  const [taskError, setTaskError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController();
@@ -975,20 +1041,92 @@ export default function App() {
     }
   }, [])
 
-  function toggleTask(taskId) {
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === taskId ? { ...task, done: !task.done } : task,
-      ),
-    );
+  useEffect(() => {
+    if (authStatus !== "authenticated") return undefined;
+
+    let cancelled = false;
+
+    async function loadTasks() {
+      setTaskLoading(true);
+      setTaskError("");
+
+      try {
+        const response = await taskApi.getTasks();
+        const taskList = Array.isArray(response) ? response : response.results || [];
+
+        if (!cancelled) {
+          setTasks(taskList.map(mapTaskFromApi));
+        }
+      } catch (error) {
+        if (!cancelled) setTaskError(error.message);
+      } finally {
+        if (!cancelled) setTaskLoading(false);
+      }
+    }
+
+    loadTasks();
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus]);
+
+  async function toggleTask(taskId) {
+    const selectedTask = tasks.find((task) => task.id === taskId);
+    if (!selectedTask) return;
+
+    const nextStatus = selectedTask.done ? "pending" : "completed";
+
+    try {
+      setTaskError("");
+      const updatedTask = await taskApi.updateTask(taskId, {
+        status: nextStatus,
+      });
+      setTasks((current) =>
+        current.map((task) =>
+          task.id === taskId ? mapTaskFromApi(updatedTask) : task,
+        ),
+      );
+    } catch (error) {
+      setTaskError(error.message);
+    }
   }
 
-  function addTask(taskData) {
-    setTasks((current) => [
-      { ...taskData, id: Date.now(), done: false },
-      ...current,
-    ]);
-    setModalOpen(false);
+  async function addTask(taskData) {
+    setTaskSaving(true);
+    setTaskError("");
+
+    try {
+      const createdTask = await taskApi.createTask({
+        title: taskData.title,
+        description: taskData.description,
+        status: "pending",
+        priority: taskData.priority,
+        due_date: toApiDueDate(taskData.due),
+      });
+
+      setTasks((current) => [mapTaskFromApi(createdTask), ...current]);
+      setModalOpen(false);
+      return true;
+    } catch (error) {
+      setTaskError(error.message);
+      return false;
+    } finally {
+      setTaskSaving(false);
+    }
+  }
+
+  async function deleteTask(taskId) {
+    const selectedTask = tasks.find((task) => task.id === taskId);
+    if (!selectedTask) return;
+    if (!window.confirm(`Delete “${selectedTask.title}”?`)) return;
+
+    try {
+      setTaskError("");
+      await taskApi.deleteTask(taskId);
+      setTasks((current) => current.filter((task) => task.id !== taskId));
+    } catch (error) {
+      setTaskError(error.message);
+    }
   }
 
   function navigate(section) {
@@ -1038,6 +1176,8 @@ export default function App() {
       setAuthStatus('unauthenticated')
       setActive('overview')
       setSearch('')
+      setTasks([])
+      setTaskError('')
     }
   }
 
@@ -1101,17 +1241,23 @@ export default function App() {
             <Dashboard
               tasks={tasks}
               onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
               onAddTask={() => setModalOpen(true)}
               search={search}
               onNavigate={navigate}
               onShowAllTasks={() => navigate("tasks")}
+              taskLoading={taskLoading}
+              taskError={taskError}
             />
           ) : active === "tasks" ? (
             <TasksPage
               tasks={tasks}
               onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
               onAddTask={() => setModalOpen(true)}
               search={search}
+              taskLoading={taskLoading}
+              taskError={taskError}
             />
           ) : (
             <PlaceholderPage active={active} />
@@ -1119,7 +1265,12 @@ export default function App() {
         </main>
       </div>
       {modalOpen && (
-        <AddTaskModal onClose={() => setModalOpen(false)} onAdd={addTask} />
+        <AddTaskModal
+          onClose={() => setModalOpen(false)}
+          onAdd={addTask}
+          saving={taskSaving}
+          error={taskError}
+        />
       )}
       <span className="sr-only" aria-live="polite">
         Current section: {activeLabel}
