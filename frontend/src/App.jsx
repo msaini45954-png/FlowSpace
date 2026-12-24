@@ -1,0 +1,1129 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  FileClock,
+  Files,
+  FolderKanban,
+  LayoutDashboard,
+  ListTodo,
+  Menu,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  Target,
+  Timer,
+  TrendingUp,
+  X,
+  LogOut,
+} from "lucide-react";
+import "./dashboard.css";
+import AuthPage from "./components/AuthPage";
+import { authApi, restoreSession } from "./lib/api";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+
+const navigation = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "overview", label: "Overview", icon: LayoutDashboard },
+      { id: "tasks", label: "My tasks", icon: ListTodo, count: "8" },
+      { id: "projects", label: "Projects", icon: FolderKanban },
+      { id: "documents", label: "Documents", icon: Files },
+      { id: "calendar", label: "Calendar", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Personal growth",
+    items: [
+      { id: "focus", label: "Focus sessions", icon: Timer },
+      { id: "goals", label: "Goals", icon: Target },
+      { id: "analytics", label: "Analytics", icon: Activity },
+    ],
+  },
+];
+
+const initialTasks = [
+  {
+    id: 1,
+    title: "Review Q4 project roadmap",
+    project: "Website redesign",
+    due: "Today",
+    priority: "High",
+    done: false,
+  },
+  {
+    id: 2,
+    title: "Prepare weekly progress update",
+    project: "Personal",
+    due: "Today",
+    priority: "Medium",
+    done: false,
+  },
+  {
+    id: 3,
+    title: "Organize reference documents",
+    project: "Personal",
+    due: "Tomorrow",
+    priority: "Low",
+    done: false,
+  },
+  {
+    id: 4,
+    title: "Finalize homepage wireframes",
+    project: "Website redesign",
+    due: "Yesterday",
+    priority: "High",
+    done: true,
+  },
+];
+
+const projects = [
+  {
+    name: "Website redesign",
+    category: "Work",
+    progress: 72,
+    tasks: "18 of 25 tasks",
+    color: "violet",
+    initials: "WR",
+  },
+  {
+    name: "Personal goals",
+    category: "Personal",
+    progress: 45,
+    tasks: "9 of 20 tasks",
+    color: "mint",
+    initials: "PG",
+  },
+  {
+    name: "Learning roadmap",
+    category: "Growth",
+    progress: 28,
+    tasks: "4 of 14 tasks",
+    color: "amber",
+    initials: "LR",
+  },
+];
+
+const deadlines = [
+  {
+    title: "Car insurance renewal",
+    type: "Document renewal",
+    date: "In 2 days",
+    icon: FileClock,
+    color: "rose",
+  },
+  {
+    title: "Website redesign milestone",
+    type: "Project deadline",
+    date: "In 4 days",
+    icon: FlagIcon,
+    color: "violet",
+  },
+  {
+    title: "Driving licence review",
+    type: "Document expiry",
+    date: "In 12 days",
+    icon: CalendarClock,
+    color: "blue",
+  },
+];
+
+function FlagIcon(props) {
+  return <Target {...props} />;
+}
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function formatToday() {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+}
+
+function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
+  return (
+    <>
+      {mobileOpen && (
+        <button
+          className="mobile-scrim"
+          aria-label="Close navigation"
+          onClick={onClose}
+        />
+      )}
+      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+        <div className="brand-row">
+          <div className="brand-mark">
+            <Sparkles size={19} strokeWidth={2.2} />
+          </div>
+          <span className="brand-name">
+            flowspace<span>.</span>
+          </span>
+          <button
+            className="icon-button sidebar-close"
+            aria-label="Close navigation"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <button
+          className="workspace-switcher"
+          onClick={() => onNavigate("overview")}
+        >
+          <div className="workspace-avatar">F</div>
+          <div className="workspace-copy">
+            <strong>My workspace</strong>
+            <span>Personal plan</span>
+          </div>
+          <ChevronDown size={16} className="muted-icon" />
+        </button>
+
+        <nav className="side-navigation" aria-label="Main navigation">
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <p className="nav-group-label">{group.label}</p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    className={`nav-item ${active === item.id ? "nav-item-active" : ""}`}
+                    key={item.id}
+                    onClick={() => {
+                      onNavigate(item.id);
+                      onClose();
+                    }}
+                    aria-current={active === item.id ? "page" : undefined}
+                  >
+                    <Icon size={18} strokeWidth={1.9} />
+                    <span>{item.label}</span>
+                    {item.count && <small>{item.count}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="storage-card">
+            <div className="storage-heading">
+              <span>Storage</span>
+              <span>2.4 GB of 10 GB</span>
+            </div>
+            <div className="storage-track">
+              <span />
+            </div>
+            <p>Your workspace is looking good.</p>
+          </div>
+          <button
+            className={`nav-item ${active === "settings" ? "nav-item-active" : ""}`}
+            onClick={() => {
+              onNavigate("settings");
+              onClose();
+            }}
+          >
+            <Settings size={18} />
+            <span>Settings</span>
+          </button>
+          <button
+            className="nav-item"
+            onClick={() => {
+              onNavigate("help");
+              onClose();
+            }}
+          >
+            <CircleHelp size={18} />
+            <span>Help & support</span>
+          </button>
+          <div className="profile-row">
+            <div className="profile-avatar">
+              {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
+            </div>
+
+            <div className="profile-copy">
+              <strong>{user?.full_name || "My account"}</strong>
+              <span>{user?.email || "Personal workspace"}</span>
+            </div>
+
+            <button
+              className="icon-button"
+              onClick={onLogout}
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function Topbar({
+  search,
+  setSearch,
+  onMenu,
+  onNotifications,
+  notificationsOpen,
+  apiStatus,
+  activeLabel,
+  user,
+}) {
+  return (
+    <header className="topbar">
+      <button
+        className="icon-button mobile-menu-button"
+        aria-label="Open navigation"
+        onClick={onMenu}
+      >
+        <Menu size={20} />
+      </button>
+      <div className="breadcrumbs">
+        <span>Workspace</span>
+        <ChevronRight size={15} />
+        <strong>{activeLabel}</strong>
+      </div>
+      <div className="topbar-actions">
+        <div
+          className={`api-status api-status-${apiStatus}`}
+          title="Django health-check endpoint"
+        >
+          <span />
+          {apiStatus === "checking"
+            ? "Checking API"
+            : apiStatus === "connected"
+              ? "API connected"
+              : "API unavailable"}
+        </div>
+        <label className="search-box">
+          <Search size={17} />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search anything..."
+            aria-label="Search tasks"
+          />
+          <kbd>⌘ K</kbd>
+        </label>
+        <div className="notification-wrap">
+          <button
+            className={`icon-button notification-button ${notificationsOpen ? "icon-button-active" : ""}`}
+            aria-label="Notifications"
+            onClick={onNotifications}
+          >
+            <Bell size={19} />
+            <i />
+          </button>
+          {notificationsOpen && (
+            <div className="notification-popover">
+              <div className="popover-title">
+                <strong>Notifications</strong>
+                <span>2 new</span>
+              </div>
+              <div className="notification-item">
+                <span className="notification-dot violet-dot" />
+                <div>
+                  <strong>Upcoming renewal</strong>
+                  <p>Your car insurance expires in 2 days.</p>
+                  <small>Just now</small>
+                </div>
+              </div>
+              <div className="notification-item">
+                <span className="notification-dot mint-dot" />
+                <div>
+                  <strong>Weekly summary is ready</strong>
+                  <p>Take a look at your productivity this week.</p>
+                  <small>2 hours ago</small>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="topbar-avatar">
+          {(user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function StatCard({ title, value, detail, trend, icon: Icon, tone }) {
+  return (
+    <article className="stat-card">
+      <div className="stat-topline">
+        <span>{title}</span>
+        <span className={`stat-icon ${tone}`}>
+          <Icon size={18} />
+        </span>
+      </div>
+      <div className="stat-value-row">
+        <strong>{value}</strong>
+        <span className="stat-trend">
+          <TrendingUp size={13} />
+          {trend}
+        </span>
+      </div>
+      <p>{detail}</p>
+    </article>
+  );
+}
+
+function TaskRow({ task, onToggle }) {
+  return (
+    <div className={`task-row ${task.done ? "task-done" : ""}`}>
+      <button
+        className={`task-check ${task.done ? "task-check-done" : ""}`}
+        onClick={() => onToggle(task.id)}
+        aria-label={task.done ? "Mark task incomplete" : "Mark task complete"}
+      >
+        {task.done ? <Check size={13} /> : <span />}
+      </button>
+      <div className="task-main">
+        <strong>{task.title}</strong>
+        <span>{task.project}</span>
+      </div>
+      <span className={`priority-pill priority-${task.priority.toLowerCase()}`}>
+        {task.priority}
+      </span>
+      <span
+        className={`task-due ${task.due === "Yesterday" ? "task-overdue" : ""}`}
+      >
+        <Clock3 size={13} />
+        {task.due}
+      </span>
+      <button
+        className="task-more"
+        aria-label={`More options for ${task.title}`}
+      >
+        <MoreHorizontal size={17} />
+      </button>
+    </div>
+  );
+}
+
+function WeeklyChart() {
+  const days = [
+    { day: "Mon", value: 42 },
+    { day: "Tue", value: 68 },
+    { day: "Wed", value: 54 },
+    { day: "Thu", value: 82 },
+    { day: "Fri", value: 62 },
+    { day: "Sat", value: 34 },
+    { day: "Sun", value: 24 },
+  ];
+  return (
+    <div
+      className="weekly-chart"
+      role="img"
+      aria-label="Weekly productivity chart, Monday to Sunday"
+    >
+      <div className="chart-grid">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="chart-bars">
+        {days.map((item) => (
+          <div className="chart-column" key={item.day}>
+            <div className="chart-bar-wrap">
+              <span
+                className={`chart-bar ${item.day === "Thu" ? "chart-bar-highlight" : ""}`}
+                style={{ height: `${item.value}%` }}
+              />
+            </div>
+            <small>{item.day}</small>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProjectCard({ project }) {
+  return (
+    <article className="project-card">
+      <div className="project-card-top">
+        <div className={`project-avatar ${project.color}`}>
+          {project.initials}
+        </div>
+        <button
+          className="task-more"
+          aria-label={`More options for ${project.name}`}
+        >
+          <MoreHorizontal size={18} />
+        </button>
+      </div>
+      <span className="project-category">{project.category}</span>
+      <h3>{project.name}</h3>
+      <div className="project-progress-label">
+        <span>{project.tasks}</span>
+        <strong>{project.progress}%</strong>
+      </div>
+      <div className="project-progress">
+        <span
+          className={project.color}
+          style={{ width: `${project.progress}%` }}
+        />
+      </div>
+    </article>
+  );
+}
+
+function AddTaskModal({ onClose, onAdd }) {
+  const [title, setTitle] = useState("");
+  const [project, setProject] = useState("Personal");
+  const [priority, setPriority] = useState("Medium");
+  const [due, setDue] = useState("Tomorrow");
+
+  function submit(event) {
+    event.preventDefault();
+    if (!title.trim()) return;
+    onAdd({ title: title.trim(), project, priority, due });
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="task-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-task-title"
+      >
+        <div className="modal-heading">
+          <div>
+            <span className="eyebrow">QUICK CREATE</span>
+            <h2 id="add-task-title">Add a new task</h2>
+          </div>
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close dialog"
+          >
+            <X size={19} />
+          </button>
+        </div>
+        <form onSubmit={submit}>
+          <label className="form-field">
+            <span>Task name</span>
+            <input
+              autoFocus
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="What needs to get done?"
+              required
+              maxLength={120}
+            />
+          </label>
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Project</span>
+              <select
+                value={project}
+                onChange={(event) => setProject(event.target.value)}
+              >
+                <option>Personal</option>
+                <option>Website redesign</option>
+                <option>Learning roadmap</option>
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Priority</span>
+              <select
+                value={priority}
+                onChange={(event) => setPriority(event.target.value)}
+              >
+                <option>Low</option>
+                <option>Medium</option>
+                <option>High</option>
+              </select>
+            </label>
+          </div>
+          <label className="form-field">
+            <span>Due date</span>
+            <select
+              value={due}
+              onChange={(event) => setDue(event.target.value)}
+            >
+              <option>Today</option>
+              <option>Tomorrow</option>
+              <option>In 3 days</option>
+              <option>Next week</option>
+            </select>
+          </label>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="button-primary">
+              <Plus size={16} />
+              Create task
+            </button>
+          </div>
+        </form>
+        <p className="modal-footnote">
+          Demo mode · this task is currently stored in this browser session
+          only.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function PlaceholderPage({ active }) {
+  const labels = {
+    documents: [
+      "Documents",
+      "Keep important files and renewal dates in one secure place.",
+      Files,
+    ],
+    calendar: [
+      "Calendar",
+      "See your tasks, project milestones and important dates together.",
+      CalendarDays,
+    ],
+    focus: [
+      "Focus sessions",
+      "Make room for focused work with simple sessions and breaks.",
+      Timer,
+    ],
+    goals: [
+      "Goals",
+      "Turn bigger ambitions into clear, achievable milestones.",
+      Target,
+    ],
+    analytics: [
+      "Analytics",
+      "Understand your progress and build better work habits.",
+      Activity,
+    ],
+    settings: [
+      "Settings",
+      "Manage your workspace preferences and account settings.",
+      Settings,
+    ],
+    help: [
+      "Help & support",
+      "Find guidance and answers as you build your workflow.",
+      CircleHelp,
+    ],
+  };
+  const [title, description, Icon] = labels[active] || [
+    "My tasks",
+    "Plan your day and keep work moving.",
+    ListTodo,
+  ];
+  return (
+    <div className="placeholder-page">
+      <div className="placeholder-icon">
+        <Icon size={25} />
+      </div>
+      <span className="eyebrow">COMING UP IN FLOWSPACE</span>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <div className="placeholder-note">
+        <Sparkles size={16} />
+        This section will be implemented in its development phase. Your
+        dashboard is ready to use as the starting point.
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({
+  tasks,
+  onToggleTask,
+  onAddTask,
+  search,
+  onNavigate,
+  onShowAllTasks,
+}) {
+  const filteredTasks = useMemo(
+    () =>
+      tasks.filter((task) =>
+        `${task.title} ${task.project}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+      ),
+    [tasks, search],
+  );
+  const activeCount = tasks.filter((task) => !task.done).length;
+  const completedCount = tasks.filter((task) => task.done).length;
+
+  return (
+    <>
+      <div className="page-heading-row">
+        <div>
+          <div className="date-label">
+            <CalendarDays size={14} />
+            {formatToday()}
+          </div>
+          <h1>
+            {getGreeting()} <span className="wave">✦</span>
+          </h1>
+          <p>Here’s what’s happening across your workspace today.</p>
+        </div>
+        <button className="button-primary add-task-button" onClick={onAddTask}>
+          <Plus size={17} />
+          New task
+        </button>
+      </div>
+
+      <div className="demo-notice">
+        <Sparkles size={15} />
+        <span>
+          You're viewing sample workspace data. Your changes are temporary until
+          backend persistence is connected.
+        </span>
+      </div>
+
+      <section className="stats-grid" aria-label="Workspace summary">
+        <StatCard
+          title="Active tasks"
+          value={String(activeCount).padStart(2, "0")}
+          detail="Tasks still in progress"
+          trend="12%"
+          icon={ListTodo}
+          tone="stat-violet"
+        />
+        <StatCard
+          title="Completed"
+          value={String(completedCount + 12).padStart(2, "0")}
+          detail="Across your workspace"
+          trend="8%"
+          icon={CheckCircle2}
+          tone="stat-green"
+        />
+        <StatCard
+          title="Active projects"
+          value="03"
+          detail="Across 2 categories"
+          trend="2 new"
+          icon={FolderKanban}
+          tone="stat-blue"
+        />
+        <StatCard
+          title="Documents"
+          value="12"
+          detail="3 renewals coming up"
+          trend="View"
+          icon={Files}
+          tone="stat-amber"
+        />
+      </section>
+
+      <section className="dashboard-main-grid">
+        <article className="panel tasks-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-title-row">
+                <h2>My tasks</h2>
+                <span className="count-badge">
+                  {filteredTasks.filter((task) => !task.done).length}
+                </span>
+              </div>
+              <p>Keep your day moving forward.</p>
+            </div>
+            <button className="text-button" onClick={onShowAllTasks}>
+              View all <ArrowUpRight size={15} />
+            </button>
+          </div>
+          <div className="task-filters">
+            <span className="filter-active">All tasks</span>
+            <span>Today</span>
+            <span>Upcoming</span>
+          </div>
+          <div className="task-list">
+            {filteredTasks.slice(0, 4).map((task) => (
+              <TaskRow task={task} key={task.id} onToggle={onToggleTask} />
+            ))}
+            {filteredTasks.length === 0 && (
+              <div className="empty-search">No tasks match “{search}”.</div>
+            )}
+          </div>
+          <button className="add-inline-button" onClick={onAddTask}>
+            <Plus size={15} />
+            Add a task
+          </button>
+        </article>
+
+        <article className="panel productivity-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Productivity</h2>
+              <p>Your activity this week.</p>
+            </div>
+            <button className="period-select">
+              This week <ChevronDown size={14} />
+            </button>
+          </div>
+          <div className="productivity-summary">
+            <strong>
+              18<span>h</span> 40<span>m</span>
+            </strong>
+            <span className="positive-change">
+              <TrendingUp size={13} /> 14.6%
+            </span>
+          </div>
+          <p className="chart-subtitle">Focus time logged</p>
+          <WeeklyChart />
+          <div className="chart-footer">
+            <span>
+              <i className="legend-dot" /> Focus hours
+            </span>
+            <span>
+              Compared to last week <strong>+2h 20m</strong>
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <section className="dashboard-bottom-grid">
+        <article className="panel projects-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Recent projects</h2>
+              <p>A quick look at what you're working on.</p>
+            </div>
+            <button
+              className="text-button"
+              onClick={() => onNavigate("projects")}
+            >
+              All projects <ArrowUpRight size={15} />
+            </button>
+          </div>
+          <div className="project-grid">
+            {projects.map((project) => (
+              <ProjectCard project={project} key={project.name} />
+            ))}
+          </div>
+        </article>
+        <article className="panel deadlines-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Upcoming deadlines</h2>
+              <p>Stay ahead of important dates.</p>
+            </div>
+            <button
+              className="icon-button subtle-button"
+              aria-label="More deadline options"
+            >
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
+          <div className="deadline-list">
+            {deadlines.map((deadline) => {
+              const Icon = deadline.icon;
+              return (
+                <div className="deadline-row" key={deadline.title}>
+                  <div className={`deadline-icon ${deadline.color}`}>
+                    <Icon size={17} />
+                  </div>
+                  <div className="deadline-copy">
+                    <strong>{deadline.title}</strong>
+                    <span>{deadline.type}</span>
+                  </div>
+                  <time>{deadline.date}</time>
+                </div>
+              );
+            })}
+          </div>
+          <button
+            className="deadline-footer"
+            onClick={() => onNavigate("calendar")}
+          >
+            Open calendar <ArrowRight size={15} />
+          </button>
+        </article>
+      </section>
+      <div className="dashboard-footer">
+        <span>FlowSpace workspace overview</span>
+        <span>Sample data · Local preview</span>
+      </div>
+    </>
+  );
+}
+
+function TasksPage({ tasks, onToggleTask, onAddTask, search }) {
+  const filteredTasks = tasks.filter((task) =>
+    `${task.title} ${task.project}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  return (
+    <div className="tasks-page">
+      <div className="page-heading-row">
+        <div>
+          <span className="eyebrow">WORKSPACE</span>
+          <h1>My tasks</h1>
+          <p>All your to-dos, gathered in one place.</p>
+        </div>
+        <button className="button-primary" onClick={onAddTask}>
+          <Plus size={17} />
+          New task
+        </button>
+      </div>
+      <div className="panel full-task-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>All tasks</h2>
+            <p>{filteredTasks.length} tasks in this preview</p>
+          </div>
+        </div>
+        {filteredTasks.map((task) => (
+          <TaskRow task={task} key={task.id} onToggle={onToggleTask} />
+        ))}
+        {filteredTasks.length === 0 && (
+          <div className="empty-search">No tasks found.</div>
+        )}
+      </div>
+      <p className="demo-footnote">
+        Task changes are temporary in this preview and are not saved to
+        PostgreSQL yet.
+      </p>
+    </div>
+  );
+}
+
+export default function App() {
+  const [active, setActive] = useState("overview");
+  const [tasks, setTasks] = useState(initialTasks);
+  const [search, setSearch] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [apiStatus, setApiStatus] = useState("checking");
+  const [authStatus, setAuthStatus] = useState('loading')
+  const [currentUser, setCurrentUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(false)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkBackend() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/health/`, {
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        setApiStatus(
+          response.ok && data.status === "ok" ? "connected" : "error",
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") setApiStatus("error");
+      }
+    }
+
+    checkBackend();
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    let mounted = true
+
+    async function initializeAuth() {
+      const session = await restoreSession()
+
+      if (!mounted) return
+
+      if (session) {
+        setCurrentUser(session.user)
+        setAuthStatus('authenticated')
+      } else {
+      setAuthStatus('unauthenticated')
+      }
+    }
+
+    initializeAuth()
+
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  function toggleTask(taskId) {
+    setTasks((current) =>
+      current.map((task) =>
+        task.id === taskId ? { ...task, done: !task.done } : task,
+      ),
+    );
+  }
+
+  function addTask(taskData) {
+    setTasks((current) => [
+      { ...taskData, id: Date.now(), done: false },
+      ...current,
+    ]);
+    setModalOpen(false);
+  }
+
+  function navigate(section) {
+    setActive(section);
+    setNotificationsOpen(false);
+  }
+
+  async function handleLogin(credentials) {
+    setAuthLoading(true)
+    setAuthError('')
+
+    try {
+      const result = await authApi.login(credentials)
+
+      setCurrentUser(result.user)
+      setAuthStatus('authenticated')
+    } catch (error) {
+      setAuthError(error.message)
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  async function handleRegister(userData) {
+    setAuthLoading(true)
+    setAuthError('')
+
+    try {
+      const result = await authApi.register(userData)
+
+      setCurrentUser(result.user)
+      setAuthStatus('authenticated')
+    } catch (error) {
+      setAuthError(error.message)
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await authApi.logout()
+    } catch (error) {
+      console.error('Logout failed:', error)
+    } finally {
+      setCurrentUser(null)
+      setAuthStatus('unauthenticated')
+      setActive('overview')
+      setSearch('')
+    }
+  }
+
+  const activeLabel =
+    [
+      ...navigation.flatMap((group) => group.items),
+      { id: "settings", label: "Settings" },
+      { id: "help", label: "Help & support" },
+    ].find((item) => item.id === active)?.label || "Overview";
+
+    if (authStatus === 'loading') {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'grid',
+            placeItems: 'center',
+            fontFamily: 'sans-serif',
+            color: '#7358df',
+          }}
+        >
+        Loading your FlowSpace workspace...
+        </div>
+      )
+    }
+
+  if (authStatus !== 'authenticated') {
+    return (
+      <AuthPage
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        loading={authLoading}
+        error={authError}
+      />
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        active={active}
+        onNavigate={navigate}
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        user={currentUser}
+        onLogout={handleLogout}
+      />
+      <div className="app-main">
+        <Topbar
+          search={search}
+          setSearch={setSearch}
+          onMenu={() => setMobileOpen(true)}
+          onNotifications={() => setNotificationsOpen((open) => !open)}
+          notificationsOpen={notificationsOpen}
+          apiStatus={apiStatus}
+          activeLabel={activeLabel}
+          user={currentUser}
+        />
+        <main className="page-content">
+          {active === "overview" ? (
+            <Dashboard
+              tasks={tasks}
+              onToggleTask={toggleTask}
+              onAddTask={() => setModalOpen(true)}
+              search={search}
+              onNavigate={navigate}
+              onShowAllTasks={() => navigate("tasks")}
+            />
+          ) : active === "tasks" ? (
+            <TasksPage
+              tasks={tasks}
+              onToggleTask={toggleTask}
+              onAddTask={() => setModalOpen(true)}
+              search={search}
+            />
+          ) : (
+            <PlaceholderPage active={active} />
+          )}
+        </main>
+      </div>
+      {modalOpen && (
+        <AddTaskModal onClose={() => setModalOpen(false)} onAdd={addTask} />
+      )}
+      <span className="sr-only" aria-live="polite">
+        Current section: {activeLabel}
+      </span>
+    </div>
+  );
+}
