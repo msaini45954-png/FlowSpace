@@ -20,6 +20,8 @@ import {
   Menu,
   MoreHorizontal,
   Plus,
+  Pencil,
+  ArrowLeft,
   Search,
   Settings,
   Sparkles,
@@ -31,8 +33,9 @@ import {
   LogOut,
 } from "lucide-react";
 import "./dashboard.css";
+import "./projects.css";
 import AuthPage from "./components/AuthPage";
-import { authApi, taskApi, restoreSession } from "./lib/api";
+import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -100,7 +103,8 @@ function mapTaskFromApi(apiTask) {
     id: apiTask.id,
     title: apiTask.title,
     description: apiTask.description || "",
-    project: "My workspace",
+    project: apiTask.project_name || "Unassigned",
+    projectId: apiTask.project || null,
     due: formatTaskDueDate(apiTask.due_date),
     dueDate: apiTask.due_date,
     priority: priority.charAt(0).toUpperCase() + priority.slice(1),
@@ -109,32 +113,29 @@ function mapTaskFromApi(apiTask) {
   };
 }
 
-const projects = [
-  {
-    name: "Website redesign",
-    category: "Work",
-    progress: 72,
-    tasks: "18 of 25 tasks",
-    color: "violet",
-    initials: "WR",
-  },
-  {
-    name: "Personal goals",
-    category: "Personal",
-    progress: 45,
-    tasks: "9 of 20 tasks",
-    color: "mint",
-    initials: "PG",
-  },
-  {
-    name: "Learning roadmap",
-    category: "Growth",
-    progress: 28,
-    tasks: "4 of 14 tasks",
-    color: "amber",
-    initials: "LR",
-  },
-];
+function mapProjectFromApi(apiProject) {
+  const category = apiProject.category || "personal";
+  const colors = {
+    work: "violet",
+    personal: "mint",
+    growth: "amber",
+    other: "blue",
+  };
+
+  return {
+    ...apiProject,
+    categoryLabel: category.charAt(0).toUpperCase() + category.slice(1),
+    color: colors[category] || "violet",
+    initials: apiProject.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0].toUpperCase())
+      .join(""),
+    tasksLabel: `${apiProject.completed_task_count} of ${apiProject.task_count} tasks`,
+  };
+}
+
 
 const deadlines = [
   {
@@ -483,33 +484,271 @@ function WeeklyChart() {
   );
 }
 
-function ProjectCard({ project }) {
+function ProjectCard({ project, onSelect, onEdit, onDelete, selected = false }) {
   return (
-    <article className="project-card">
-      <div className="project-card-top">
-        <div className={`project-avatar ${project.color}`}>
-          {project.initials}
+    <article className={`project-card project-card-live ${selected ? "project-card-selected" : ""}`}>
+      <button
+        type="button"
+        className="project-card-open"
+        onClick={() => onSelect?.(project.id)}
+        aria-label={`Open ${project.name}`}
+      >
+        <div className="project-card-top">
+          <div className={`project-avatar ${project.color}`}>
+            {project.initials || "P"}
+          </div>
+          <span className="project-category">{project.categoryLabel}</span>
         </div>
-        <button
-          className="task-more"
-          aria-label={`More options for ${project.name}`}
-        >
-          <MoreHorizontal size={18} />
-        </button>
-      </div>
-      <span className="project-category">{project.category}</span>
-      <h3>{project.name}</h3>
-      <div className="project-progress-label">
-        <span>{project.tasks}</span>
-        <strong>{project.progress}%</strong>
-      </div>
-      <div className="project-progress">
-        <span
-          className={project.color}
-          style={{ width: `${project.progress}%` }}
-        />
-      </div>
+        <h3>{project.name}</h3>
+        <p className="project-card-description">
+          {project.description || "No description added yet."}
+        </p>
+        <div className="project-progress-label">
+          <span>{project.tasksLabel}</span>
+          <strong>{project.progress}%</strong>
+        </div>
+        <div className="project-progress">
+          <span className={project.color} style={{ width: `${project.progress}%` }} />
+        </div>
+        {project.due_date && (
+          <span className="project-card-due">
+            <CalendarDays size={13} /> Due {new Date(`${project.due_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+          </span>
+        )}
+      </button>
+      {(onEdit || onDelete) && (
+        <div className="project-card-actions">
+          {onEdit && (
+            <button type="button" className="project-action-button" onClick={() => onEdit(project)}>
+              <Pencil size={14} /> Edit
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" className="project-action-button project-action-danger" onClick={() => onDelete(project)}>
+              <Trash2 size={14} /> Delete
+            </button>
+          )}
+        </div>
+      )}
     </article>
+  );
+}
+
+function ProjectModal({ project, onClose, onSave, saving, error }) {
+  const [name, setName] = useState(project?.name || "");
+  const [description, setDescription] = useState(project?.description || "");
+  const [category, setCategory] = useState(project?.category || "personal");
+  const [dueDate, setDueDate] = useState(project?.due_date || "");
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!name.trim() || saving) return;
+
+    await onSave({
+      name: name.trim(),
+      description: description.trim(),
+      category,
+      due_date: dueDate || null,
+    });
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+        <div className="modal-heading">
+          <div>
+            <span className="eyebrow">PROJECT WORKSPACE</span>
+            <h2 id="project-modal-title">{project ? "Edit project" : "Create a project"}</h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close dialog" disabled={saving}>
+            <X size={19} />
+          </button>
+        </div>
+        <form onSubmit={submit}>
+          <label className="form-field">
+            <span>Project name</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Website redesign" maxLength={120} required disabled={saving} />
+          </label>
+          <label className="form-field">
+            <span>Description (optional)</span>
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What is this project about?" rows={3} disabled={saving} />
+          </label>
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Category</span>
+              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={saving}>
+                <option value="work">Work</option>
+                <option value="personal">Personal</option>
+                <option value="growth">Growth</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Target date (optional)</span>
+              <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={saving} />
+            </label>
+          </div>
+          {error && <p className="modal-footnote project-error" role="alert">{error}</p>}
+          <div className="modal-actions">
+            <button type="button" className="button-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="button-primary" disabled={saving}>
+              <Plus size={16} /> {saving ? "Saving..." : project ? "Save changes" : "Create project"}
+            </button>
+          </div>
+        </form>
+        <p className="modal-footnote">Project details are saved to your FlowSpace account.</p>
+      </section>
+    </div>
+  );
+}
+
+function ProjectsPage({
+  projects,
+  tasks,
+  selectedProject,
+  loading,
+  error,
+  onSelectProject,
+  onBack,
+  onCreate,
+  onEdit,
+  onDelete,
+  onAssignTask,
+  onToggleTask,
+  onDeleteTask,
+}) {
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const filteredProjects = projects.filter((project) =>
+    categoryFilter === "all" || project.category === categoryFilter,
+  );
+  const projectTasks = selectedProject
+    ? tasks.filter((task) => task.projectId === selectedProject.id)
+    : [];
+  const availableTasks = tasks.filter((task) => task.projectId !== selectedProject?.id);
+
+  return (
+    <div className="projects-page">
+      {selectedProject ? (
+        <>
+          <div className="page-heading-row projects-page-heading">
+            <div>
+              <button className="project-back-button" onClick={onBack}>
+                <ArrowLeft size={15} /> All projects
+              </button>
+              <span className="project-detail-category">{selectedProject.categoryLabel}</span>
+              <h1>{selectedProject.name}</h1>
+              <p>{selectedProject.description || "No project description has been added."}</p>
+              {error && <p className="projects-error" role="alert">{error}</p>}
+            </div>
+            <div className="project-detail-actions">
+              <button className="button-secondary" onClick={() => onEdit(selectedProject)}>
+                <Pencil size={15} /> Edit
+              </button>
+              <button className="button-secondary project-delete-button" onClick={() => onDelete(selectedProject)}>
+                <Trash2 size={15} /> Delete
+              </button>
+            </div>
+          </div>
+
+          <section className="stats-grid project-detail-stats">
+            <StatCard title="Total tasks" value={String(selectedProject.task_count).padStart(2, "0")} detail="Assigned to this project" trend="Tasks" icon={ListTodo} tone="stat-violet" />
+            <StatCard title="Completed" value={String(selectedProject.completed_task_count).padStart(2, "0")} detail="Successfully finished" trend="Done" icon={CheckCircle2} tone="stat-green" />
+            <StatCard title="Progress" value={`${selectedProject.progress}%`} detail="Based on completed tasks" trend="Live" icon={TrendingUp} tone="stat-blue" />
+            <StatCard title="Target date" value={selectedProject.due_date ? new Date(`${selectedProject.due_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"} detail="Project deadline" trend="Date" icon={CalendarDays} tone="stat-amber" />
+          </section>
+
+          <article className="panel project-task-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Project tasks</h2>
+                <p>{projectTasks.length} tasks assigned to this project.</p>
+              </div>
+              <label className="project-assign-control">
+                <span>Assign existing task</span>
+                <select
+                  value=""
+                  onChange={(event) => {
+                    const taskId = Number(event.target.value);
+                    if (taskId) onAssignTask(taskId, selectedProject.id);
+                  }}
+                  disabled={availableTasks.length === 0}
+                >
+                  <option value="">{availableTasks.length ? "Choose a task..." : "No other tasks available"}</option>
+                  {availableTasks.map((task) => (
+                    <option key={task.id} value={task.id}>{task.title} ({task.project})</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="project-task-list">
+              {projectTasks.map((task) => (
+                <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />
+              ))}
+              {!projectTasks.length && (
+                <div className="empty-search">No tasks assigned yet. Choose an existing task above to add it to this project.</div>
+              )}
+            </div>
+          </article>
+        </>
+      ) : (
+        <>
+          <div className="page-heading-row projects-page-heading">
+            <div>
+              <span className="eyebrow">WORKSPACE</span>
+              <h1>Projects</h1>
+              <p>Organize your work and track progress across projects.</p>
+            </div>
+            <button className="button-primary" onClick={onCreate}>
+              <Plus size={17} /> New project
+            </button>
+          </div>
+
+          {error && <p className="projects-error" role="alert">{error}</p>}
+          <div className="projects-toolbar">
+            <div>
+              <h2>Your projects</h2>
+              <p>{projects.length} projects in your workspace</p>
+            </div>
+            <select aria-label="Filter projects by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+              <option value="all">All categories</option>
+              <option value="work">Work</option>
+              <option value="personal">Personal</option>
+              <option value="growth">Growth</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="panel projects-empty-state">Loading your projects...</div>
+          ) : filteredProjects.length ? (
+            <div className="project-grid projects-live-grid">
+              {filteredProjects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onSelect={onSelectProject}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="panel projects-empty-state">
+              <div className="placeholder-icon"><FolderKanban size={25} /></div>
+              <h2>{projects.length ? "No projects in this category" : "Your workspace is ready for a project"}</h2>
+              <p>{projects.length ? "Choose another category filter." : "Create your first project to group related tasks and monitor progress."}</p>
+              {!projects.length && <button className="button-primary" onClick={onCreate}><Plus size={16} /> Create your first project</button>}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -702,6 +941,9 @@ function Dashboard({
   onDeleteTask,
   taskLoading,
   taskError,
+  projects,
+  projectsLoading,
+  onSelectProject,
 }) {
   const filteredTasks = useMemo(
     () =>
@@ -737,7 +979,7 @@ function Dashboard({
       <div className="demo-notice">
         <Sparkles size={15} />
         <span>
-          Your tasks are synced with your account. Projects, documents and productivity
+          Your tasks and projects are synced with your account. Documents and productivity
           insights are still preview data while those modules are being built.
         </span>
       </div>
@@ -762,9 +1004,9 @@ function Dashboard({
         />
         <StatCard
           title="Active projects"
-          value="03"
-          detail="Across 2 categories"
-          trend="2 new"
+          value={String(projects.length).padStart(2, "0")}
+          detail="In your workspace"
+          trend="Live"
           icon={FolderKanban}
           tone="stat-blue"
         />
@@ -870,9 +1112,18 @@ function Dashboard({
             </button>
           </div>
           <div className="project-grid">
-            {projects.map((project) => (
-              <ProjectCard project={project} key={project.name} />
+            {projectsLoading ? (
+              <div className="empty-search">Loading projects...</div>
+            ) : projects.slice(0, 3).map((project) => (
+              <ProjectCard
+                project={project}
+                key={project.id}
+                onSelect={(projectId) => { onSelectProject(projectId); onNavigate("projects"); }}
+              />
             ))}
+            {!projectsLoading && projects.length === 0 && (
+              <div className="empty-search">No projects yet. Create your first project.</div>
+            )}
           </div>
         </article>
         <article className="panel deadlines-panel">
@@ -997,6 +1248,13 @@ export default function App() {
   const [taskLoading, setTaskLoading] = useState(false)
   const [taskSaving, setTaskSaving] = useState(false)
   const [taskError, setTaskError] = useState('')
+  const [projects, setProjects] = useState([])
+  const [projectLoading, setProjectLoading] = useState(false)
+  const [projectSaving, setProjectSaving] = useState(false)
+  const [projectError, setProjectError] = useState('')
+  const [projectModalOpen, setProjectModalOpen] = useState(false)
+  const [editingProject, setEditingProject] = useState(null)
+  const [selectedProjectId, setSelectedProjectId] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1070,6 +1328,45 @@ export default function App() {
     };
   }, [authStatus]);
 
+  useEffect(() => {
+    if (authStatus !== "authenticated") return undefined;
+
+    let cancelled = false;
+
+    async function loadProjects() {
+      setProjectLoading(true);
+      setProjectError("");
+
+      try {
+        const response = await projectApi.getProjects();
+        const projectList = Array.isArray(response) ? response : response.results || [];
+
+        if (!cancelled) {
+          const mappedProjects = projectList.map(mapProjectFromApi);
+          setProjects(mappedProjects);
+          setSelectedProjectId((current) =>
+            current && mappedProjects.some((project) => project.id === current) ? current : null,
+          );
+        }
+      } catch (error) {
+        if (!cancelled) setProjectError(error.message);
+      } finally {
+        if (!cancelled) setProjectLoading(false);
+      }
+    }
+
+    loadProjects();
+    return () => { cancelled = true; };
+  }, [authStatus]);
+
+  async function refreshProjects() {
+    const response = await projectApi.getProjects();
+    const projectList = Array.isArray(response) ? response : response.results || [];
+    const mappedProjects = projectList.map(mapProjectFromApi);
+    setProjects(mappedProjects);
+    return mappedProjects;
+  }
+
   async function toggleTask(taskId) {
     const selectedTask = tasks.find((task) => task.id === taskId);
     if (!selectedTask) return;
@@ -1086,6 +1383,7 @@ export default function App() {
           task.id === taskId ? mapTaskFromApi(updatedTask) : task,
         ),
       );
+      if (selectedTask.projectId) await refreshProjects();
     } catch (error) {
       setTaskError(error.message);
     }
@@ -1124,9 +1422,77 @@ export default function App() {
       setTaskError("");
       await taskApi.deleteTask(taskId);
       setTasks((current) => current.filter((task) => task.id !== taskId));
+      if (selectedTask.projectId) await refreshProjects();
     } catch (error) {
       setTaskError(error.message);
     }
+  }
+
+  async function saveProject(projectData) {
+    setProjectSaving(true);
+    setProjectError("");
+
+    try {
+      const savedProject = editingProject
+        ? await projectApi.updateProject(editingProject.id, projectData)
+        : await projectApi.createProject(projectData);
+
+      const mappedProject = mapProjectFromApi(savedProject);
+      setProjects((current) => {
+        const exists = current.some((project) => project.id === mappedProject.id);
+        return exists
+          ? current.map((project) => project.id === mappedProject.id ? mappedProject : project)
+          : [mappedProject, ...current];
+      });
+      if (!editingProject) setSelectedProjectId(mappedProject.id);
+      setProjectModalOpen(false);
+      setEditingProject(null);
+      return true;
+    } catch (error) {
+      setProjectError(error.message);
+      return false;
+    } finally {
+      setProjectSaving(false);
+    }
+  }
+
+  async function deleteProject(project) {
+    if (!window.confirm(`Delete project “${project.name}”? Its tasks will remain in your account but become unassigned.`)) return;
+
+    try {
+      setProjectError("");
+      await projectApi.deleteProject(project.id);
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      setSelectedProjectId(null);
+      const response = await taskApi.getTasks();
+      const taskList = Array.isArray(response) ? response : response.results || [];
+      setTasks(taskList.map(mapTaskFromApi));
+    } catch (error) {
+      setProjectError(error.message);
+    }
+  }
+
+  async function assignTaskToProject(taskId, projectId) {
+    try {
+      setProjectError("");
+      const updatedTask = await taskApi.updateTask(taskId, { project: projectId });
+      setTasks((current) => current.map((task) => task.id === taskId ? mapTaskFromApi(updatedTask) : task));
+      await refreshProjects();
+    } catch (error) {
+      setProjectError(error.message);
+    }
+  }
+
+  function openCreateProject() {
+    setEditingProject(null);
+    setProjectError("");
+    setProjectModalOpen(true);
+  }
+
+  function openEditProject(project) {
+    setEditingProject(project);
+    setProjectError("");
+    setProjectModalOpen(true);
   }
 
   function navigate(section) {
@@ -1178,6 +1544,9 @@ export default function App() {
       setSearch('')
       setTasks([])
       setTaskError('')
+      setProjects([])
+      setSelectedProjectId(null)
+      setProjectError('')
     }
   }
 
@@ -1248,6 +1617,9 @@ export default function App() {
               onShowAllTasks={() => navigate("tasks")}
               taskLoading={taskLoading}
               taskError={taskError}
+              projects={projects}
+              projectsLoading={projectLoading}
+              onSelectProject={setSelectedProjectId}
             />
           ) : active === "tasks" ? (
             <TasksPage
@@ -1258,6 +1630,22 @@ export default function App() {
               search={search}
               taskLoading={taskLoading}
               taskError={taskError}
+            />
+          ) : active === "projects" ? (
+            <ProjectsPage
+              projects={projects}
+              tasks={tasks}
+              selectedProject={projects.find((project) => project.id === selectedProjectId) || null}
+              loading={projectLoading}
+              error={projectError}
+              onSelectProject={setSelectedProjectId}
+              onBack={() => setSelectedProjectId(null)}
+              onCreate={openCreateProject}
+              onEdit={openEditProject}
+              onDelete={deleteProject}
+              onAssignTask={assignTaskToProject}
+              onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
             />
           ) : (
             <PlaceholderPage active={active} />
@@ -1270,6 +1658,15 @@ export default function App() {
           onAdd={addTask}
           saving={taskSaving}
           error={taskError}
+        />
+      )}
+      {projectModalOpen && (
+        <ProjectModal
+          project={editingProject}
+          onClose={() => { setProjectModalOpen(false); setEditingProject(null); }}
+          onSave={saveProject}
+          saving={projectSaving}
+          error={projectError}
         />
       )}
       <span className="sr-only" aria-live="polite">

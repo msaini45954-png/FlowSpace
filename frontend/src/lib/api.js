@@ -167,6 +167,36 @@ export const taskApi = {
   },
 };
 
+
+export const projectApi = {
+  getProjects() {
+    return request("/projects/", { authenticated: true });
+  },
+
+  createProject(projectData) {
+    return request("/projects/", {
+      method: "POST",
+      authenticated: true,
+      body: projectData,
+    });
+  },
+
+  updateProject(projectId, updates) {
+    return request(`/projects/${projectId}/`, {
+      method: "PATCH",
+      authenticated: true,
+      body: updates,
+    });
+  },
+
+  deleteProject(projectId) {
+    return request(`/projects/${projectId}/`, {
+      method: "DELETE",
+      authenticated: true,
+    });
+  },
+};
+
 // Restore a previous login after the browser reloads.
 // The refresh token remains inside the backend's HttpOnly cookie.
 export function restoreSession() {
