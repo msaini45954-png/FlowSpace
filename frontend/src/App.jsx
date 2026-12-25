@@ -35,6 +35,7 @@ import {
 import "./dashboard.css";
 import "./projects.css";
 import AuthPage from "./components/AuthPage";
+import DocumentsPage from "./components/DocumentsPage";
 import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
@@ -1584,94 +1585,107 @@ export default function App() {
     )
   }
 
-  return (
-    <div className="app-shell">
-      <Sidebar
-        active={active}
-        onNavigate={navigate}
-        mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
+
+return (
+  <div className="app-shell">
+    <Sidebar
+      active={active}
+      onNavigate={navigate}
+      mobileOpen={mobileOpen}
+      onClose={() => setMobileOpen(false)}
+      user={currentUser}
+      onLogout={handleLogout}
+    />
+
+    <div className="app-main">
+      <Topbar
+        search={search}
+        setSearch={setSearch}
+        onMenu={() => setMobileOpen(true)}
+        onNotifications={() => setNotificationsOpen((open) => !open)}
+        notificationsOpen={notificationsOpen}
+        apiStatus={apiStatus}
+        activeLabel={activeLabel}
         user={currentUser}
-        onLogout={handleLogout}
       />
-      <div className="app-main">
-        <Topbar
-          search={search}
-          setSearch={setSearch}
-          onMenu={() => setMobileOpen(true)}
-          onNotifications={() => setNotificationsOpen((open) => !open)}
-          notificationsOpen={notificationsOpen}
-          apiStatus={apiStatus}
-          activeLabel={activeLabel}
-          user={currentUser}
-        />
-        <main className="page-content">
-          {active === "overview" ? (
-            <Dashboard
-              tasks={tasks}
-              onToggleTask={toggleTask}
-              onDeleteTask={deleteTask}
-              onAddTask={() => setModalOpen(true)}
-              search={search}
-              onNavigate={navigate}
-              onShowAllTasks={() => navigate("tasks")}
-              taskLoading={taskLoading}
-              taskError={taskError}
-              projects={projects}
-              projectsLoading={projectLoading}
-              onSelectProject={setSelectedProjectId}
-            />
-          ) : active === "tasks" ? (
-            <TasksPage
-              tasks={tasks}
-              onToggleTask={toggleTask}
-              onDeleteTask={deleteTask}
-              onAddTask={() => setModalOpen(true)}
-              search={search}
-              taskLoading={taskLoading}
-              taskError={taskError}
-            />
-          ) : active === "projects" ? (
-            <ProjectsPage
-              projects={projects}
-              tasks={tasks}
-              selectedProject={projects.find((project) => project.id === selectedProjectId) || null}
-              loading={projectLoading}
-              error={projectError}
-              onSelectProject={setSelectedProjectId}
-              onBack={() => setSelectedProjectId(null)}
-              onCreate={openCreateProject}
-              onEdit={openEditProject}
-              onDelete={deleteProject}
-              onAssignTask={assignTaskToProject}
-              onToggleTask={toggleTask}
-              onDeleteTask={deleteTask}
-            />
-          ) : (
-            <PlaceholderPage active={active} />
-          )}
-        </main>
-      </div>
-      {modalOpen && (
-        <AddTaskModal
-          onClose={() => setModalOpen(false)}
-          onAdd={addTask}
-          saving={taskSaving}
-          error={taskError}
-        />
-      )}
-      {projectModalOpen && (
-        <ProjectModal
-          project={editingProject}
-          onClose={() => { setProjectModalOpen(false); setEditingProject(null); }}
-          onSave={saveProject}
-          saving={projectSaving}
-          error={projectError}
-        />
-      )}
-      <span className="sr-only" aria-live="polite">
-        Current section: {activeLabel}
-      </span>
+
+      <main className="page-content">
+        {active === "overview" ? (
+          <Dashboard
+            tasks={tasks}
+            onToggleTask={toggleTask}
+            onDeleteTask={deleteTask}
+            onAddTask={() => setModalOpen(true)}
+            search={search}
+            onNavigate={navigate}
+            onShowAllTasks={() => navigate("tasks")}
+            taskLoading={taskLoading}
+            taskError={taskError}
+            projects={projects}
+            projectsLoading={projectLoading}
+            onSelectProject={setSelectedProjectId}
+          />
+        ) : active === "tasks" ? (
+          <TasksPage
+            tasks={tasks}
+            onToggleTask={toggleTask}
+            onDeleteTask={deleteTask}
+            onAddTask={() => setModalOpen(true)}
+            search={search}
+            taskLoading={taskLoading}
+            taskError={taskError}
+          />
+        ) : active === "projects" ? (
+          <ProjectsPage
+            projects={projects}
+            tasks={tasks}
+            selectedProject={projects.find(
+              (project) => project.id === selectedProjectId
+            ) || null}
+            loading={projectLoading}
+            error={projectError}
+            onSelectProject={setSelectedProjectId}
+            onBack={() => setSelectedProjectId(null)}
+            onCreate={openCreateProject}
+            onEdit={openEditProject}
+            onDelete={deleteProject}
+            onAssignTask={assignTaskToProject}
+            onToggleTask={toggleTask}
+            onDeleteTask={deleteTask}
+          />
+        ) : active === "documents" ? (
+          <DocumentsPage />
+        ) : (
+          <PlaceholderPage active={active} />
+        )}
+      </main>
     </div>
-  );
+
+    {modalOpen && (
+      <AddTaskModal
+        onClose={() => setModalOpen(false)}
+        onAdd={addTask}
+        saving={taskSaving}
+        error={taskError}
+      />
+    )}
+
+    {projectModalOpen && (
+      <ProjectModal
+        project={editingProject}
+        onClose={() => {
+          setProjectModalOpen(false);
+          setEditingProject(null);
+        }}
+        onSave={saveProject}
+        saving={projectSaving}
+        error={projectError}
+      />
+    )}
+
+    <span className="sr-only" aria-live="polite">
+      Current section: {activeLabel}
+    </span>
+  </div>
+);
 }

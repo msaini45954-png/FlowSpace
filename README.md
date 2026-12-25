@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, and PostgreSQL database.
 
-> **Project status:** Active development. The authentication, task-management, and project-management foundations are implemented. Documents, OCR, reminders, and the remaining productivity modules are planned for upcoming development phases.
+> **Project status:** Active development. The authentication, task-management, project-management, and basic document-management modules are implemented. Documents, OCR, reminders, and the remaining productivity modules are planned for upcoming development phases.
 
 ---
 
@@ -74,6 +74,21 @@ The following features are implemented in the current development version and ha
 - User-specific project access.
 - React Projects interface connected to the backend.
 
+### Document management
+
+- Upload PDF, JPG, JPEG, and PNG documents.
+- Maximum upload size of 10 MB.
+- Create, list, retrieve, update, and delete documents.
+- Document title, description, category, issue date, and expiry date.
+- User-specific document ownership and access control.
+- Authenticated document downloads.
+- Automatic uploaded-file cleanup when documents are replaced or deleted.
+- Search documents by title, filename, and description.
+- Filter documents by category.
+- Display expiry status: valid, expiring soon, expired, or no expiry date.
+- React Documents interface connected to the backend API.
+- Automated API tests for authentication and document ownership.
+
 ### Development environment
 
 - Docker Compose configuration for frontend, backend, and database.
@@ -87,13 +102,13 @@ These modules are part of the FlowSpace roadmap and are not yet complete. Their 
 
 - **Documents:** Upload, list, view, download, and organize PDF and image documents.
 - **Expiry tracking:** Store issue and expiry dates and highlight upcoming renewals.
-- **OCR processing:** Explore Tesseract, OpenCV, and PyMuPDF for extracting useful document information. Extracted dates should be reviewed and confirmed by the user before being saved.
-- **Reminders:** Email reminders before and after task deadlines and document expiry dates.
+- **OCR processing:** Tesseract, OpenCV, and PyMuPDF for extracting document information. Extracted dates will require user confirmation.
+- **Email reminders:** Notifications before and after document expiry and task deadlines.
 - **Calendar:** Display tasks, project deadlines, and document renewal dates together.
 - **Focus sessions:** Track focused work sessions and breaks.
 - **Goals:** Set and monitor personal or professional goals.
 - **Analytics:** Provide meaningful productivity summaries and trends.
-- **Cloud file storage:** Evaluate object storage for uploaded documents.
+- **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
 
 ## Technology stack
 
@@ -346,6 +361,17 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | PATCH | `/projects/{id}/` | Update a project |
 | DELETE | `/projects/{id}/` | Delete a project |
 
+### Documents
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/documents/` | List current user's documents |
+| POST | `/documents/` | Upload a document |
+| GET | `/documents/{id}/` | Retrieve document details |
+| PATCH | `/documents/{id}/` | Update document metadata or replace file |
+| DELETE | `/documents/{id}/` | Delete document and uploaded file |
+| GET | `/documents/{id}/download/` | Download document securely |
+
 A task can optionally reference a project using its `project` ID. The API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
 
 ### Postman notes
@@ -364,6 +390,10 @@ A project belongs to one user and stores its name, description, category, option
 ### Task
 
 A task belongs to one user and stores its title, description, status, priority, optional due date, and timestamps. A task may optionally belong to a project.
+
+### Document
+
+A document belongs to one user and stores its title, description, category, uploaded file, original filename, optional issue date, optional expiry date, and timestamps. Uploaded files are stored locally during development and are accessible through authenticated download endpoints.
 
 ## Development workflow
 
@@ -397,4 +427,4 @@ When adding or updating a feature:
 
 This README is the central project overview and development log. Update it as FlowSpace evolves so that the repository always explains what is implemented, what is being tested, and what is still planned.
 
-**Last documentation update:** 24 December 2026
+**Last documentation update:** 25 December 2026

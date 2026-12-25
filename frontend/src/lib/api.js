@@ -31,11 +31,17 @@ async function parseResponse(response) {
   return data;
 }
 
+
 async function request(path, options = {}, hasRetried = false) {
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers || {});
 
-  if (options.body !== undefined) {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (isFormData) {
+    headers.delete("Content-Type");
+  } else if (options.body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -52,10 +58,13 @@ async function request(path, options = {}, hasRetried = false) {
     headers,
     credentials: "include",
     body:
-      options.body === undefined ? undefined : JSON.stringify(options.body),
+      options.body === undefined
+        ? undefined
+        : isFormData
+          ? options.body
+          : JSON.stringify(options.body),
   });
 
-  // Access tokens are short-lived. Refresh once and retry authenticated calls.
   if (response.status === 401 && options.authenticated && !hasRetried) {
     try {
       await authApi.refresh();
@@ -66,8 +75,17 @@ async function request(path, options = {}, hasRetried = false) {
     }
   }
 
+  if (options.responseType === "blob") {
+    if (!response.ok) {
+      return parseResponse(response);
+    }
+
+    return response.blob();
+  }
+
   return parseResponse(response);
 }
+
 
 async function ensureCsrfToken() {
   if (csrfToken) return;
@@ -196,6 +214,46 @@ export const projectApi = {
     });
   },
 };
+
+
+export const documentApi = {
+  getDocuments() {
+    return request("/documents/", {
+      authenticated: true,
+    });
+  },
+
+  createDocument(formData) {
+    return request("/documents/", {
+      method: "POST",
+      authenticated: true,
+      body: formData,
+    });
+  },
+
+  updateDocument(documentId, formData) {
+    return request(`/documents/${documentId}/`, {
+      method: "PATCH",
+      authenticated: true,
+      body: formData,
+    });
+  },
+
+  deleteDocument(documentId) {
+    return request(`/documents/${documentId}/`, {
+      method: "DELETE",
+      authenticated: true,
+    });
+  },
+
+  downloadDocument(documentId) {
+    return request(`/documents/${documentId}/download/`, {
+      authenticated: true,
+      responseType: "blob",
+    });
+  },
+};
+
 
 // Restore a previous login after the browser reloads.
 // The refresh token remains inside the backend's HttpOnly cookie.
