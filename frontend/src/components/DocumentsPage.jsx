@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ScanText,
   Trash2,
   UploadCloud,
   X,
@@ -95,6 +96,18 @@ function DocumentsPage() {
   const [saving, setSaving] = useState(false);
 
   const [downloadingId, setDownloadingId] = useState(null);
+  
+  const [ocrLoadingId, setOcrLoadingId] = useState(null);
+  const [ocrDocument, setOcrDocument] = useState(null);
+  const [ocrResult, setOcrResult] = useState(null);
+
+  const [ocrDates, setOcrDates] = useState({
+    issue_date: "",
+    expiry_date: "",
+  });
+
+  const [ocrSaving, setOcrSaving] = useState(false);
+  const [ocrError, setOcrError] = useState("");
 
   async function loadDocuments() {
     setLoading(true);
@@ -243,6 +256,89 @@ function DocumentsPage() {
       setFormError(error.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+    async function handleExtractDates(document) {
+    setOcrLoadingId(document.id);
+    setPageError("");
+    setOcrError("");
+
+    try {
+      const result = await documentApi.extractDocumentText(
+        document.id,
+      );
+
+      const suggestions = result.suggestions || {};
+
+      setOcrDocument(document);
+      setOcrResult(result);
+
+      setOcrDates({
+        issue_date:
+          suggestions.issue_date?.value ||
+          document.issue_date ||
+          "",
+        expiry_date:
+          suggestions.expiry_date?.value ||
+          document.expiry_date ||
+          "",
+      });
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setOcrLoadingId(null);
+    }
+  }
+
+  function closeOcrModal() {
+    if (ocrSaving) return;
+
+    setOcrDocument(null);
+    setOcrResult(null);
+
+    setOcrDates({
+      issue_date: "",
+      expiry_date: "",
+    });
+
+    setOcrError("");
+  }
+
+  async function handleConfirmOcr() {
+    if (
+      ocrDates.issue_date &&
+      ocrDates.expiry_date &&
+      ocrDates.expiry_date < ocrDates.issue_date
+    ) {
+      setOcrError(
+        "Expiry date cannot be earlier than issue date.",
+      );
+      return;
+    }
+
+    setOcrSaving(true);
+    setOcrError("");
+
+    try {
+      await documentApi.updateDocument(ocrDocument.id, {
+        issue_date: ocrDates.issue_date || null,
+        expiry_date: ocrDates.expiry_date || null,
+      });
+
+      setOcrDocument(null);
+      setOcrResult(null);
+
+      setOcrDates({
+        issue_date: "",
+        expiry_date: "",
+      });
+
+      await loadDocuments();
+    } catch (error) {
+      setOcrError(error.message);
+    } finally {
+      setOcrSaving(false);
     }
   }
 
@@ -490,6 +586,18 @@ function DocumentsPage() {
                     </button>
 
                     <button
+                      className="document-action-button document-ocr-button"
+                      onClick={() => handleExtractDates(document)}
+                      disabled={ocrLoadingId === document.id}
+                    >
+                    <ScanText size={14} />
+
+                      {ocrLoadingId === document.id
+                        ? "Scanning..."
+                        : "Extract dates"}
+                    </button>
+
+                    <button
                       className="document-icon-action"
                       title="Edit document"
                       aria-label="Edit document"
@@ -673,6 +781,142 @@ function DocumentsPage() {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+
+            {ocrDocument && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeOcrModal();
+            }
+          }}
+        >
+          <section
+            className="document-modal ocr-review-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ocr-modal-title"
+          >
+            <div className="modal-heading">
+              <div>
+                <span className="eyebrow">
+                  DOCUMENT INTELLIGENCE
+                </span>
+
+                <h2 id="ocr-modal-title">
+                  Review extracted dates
+                </h2>
+              </div>
+
+              <button
+                className="icon-button"
+                onClick={closeOcrModal}
+                disabled={ocrSaving}
+                aria-label="Close"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <p className="ocr-review-intro">
+              Review the dates extracted from{" "}
+              <strong>{ocrDocument.title}</strong>.
+              OCR results may contain errors. Nothing will
+              be saved until you confirm.
+            </p>
+
+            {ocrResult?.truncated && (
+              <div className="ocr-review-note">
+                Only {ocrResult.pages_processed} of{" "}
+                {ocrResult.total_pages} PDF pages were processed.
+              </div>
+            )}
+
+            <div className="ocr-review-field">
+              <label className="form-field">
+                Issue date
+
+                <input
+                  type="date"
+                  value={ocrDates.issue_date}
+                  onChange={(event) =>
+                    setOcrDates((current) => ({
+                      ...current,
+                      issue_date: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <p className="ocr-detection-info">
+                {ocrResult?.suggestions?.issue_date
+                  ? `Detected label: ${ocrResult.suggestions.issue_date.label}`
+                  : "No labelled issue date detected. You can enter or review the date manually."}
+              </p>
+            </div>
+
+            <div className="ocr-review-field">
+              <label className="form-field">
+                Expiry date
+
+                <input
+                  type="date"
+                  value={ocrDates.expiry_date}
+                  min={ocrDates.issue_date || undefined}
+                  onChange={(event) =>
+                    setOcrDates((current) => ({
+                      ...current,
+                      expiry_date: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <p className="ocr-detection-info">
+                {ocrResult?.suggestions?.expiry_date
+                  ? `Detected label: ${ocrResult.suggestions.expiry_date.label}`
+                  : "No labelled expiry date detected. You can enter or review the date manually."}
+              </p>
+            </div>
+
+            {ocrError && (
+              <div className="document-form-error" role="alert">
+                <AlertCircle size={15} />
+                {ocrError}
+              </div>
+            )}
+
+            <div className="ocr-review-note">
+              Your original uploaded file will remain unchanged.
+              Only the dates you confirm will be updated.
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={closeOcrModal}
+                disabled={ocrSaving}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="button-primary"
+                onClick={handleConfirmOcr}
+                disabled={ocrSaving}
+              >
+                <CheckCircle2 size={16} />
+
+                {ocrSaving
+                  ? "Saving dates..."
+                  : "Confirm & Save"}
+              </button>
+            </div>
           </section>
         </div>
       )}

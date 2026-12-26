@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, and PostgreSQL database.
 
-> **Project status:** Active development. The authentication, task-management, project-management, and basic document-management modules are implemented. Documents, OCR, reminders, and the remaining productivity modules are planned for upcoming development phases.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-based text extraction, and user-confirmed document date extraction are implemented. Documents, OCR, reminders, and the remaining productivity modules are planned for upcoming development phases.
 
 ---
 
@@ -89,6 +89,22 @@ The following features are implemented in the current development version and ha
 - React Documents interface connected to the backend API.
 - Automated API tests for authentication and document ownership.
 
+### OCR-based document intelligence
+
+- Extract text from PDF, JPG, JPEG, and PNG documents.
+- Direct text extraction from digital PDFs using PyMuPDF.
+- OCR processing for scanned PDFs and images using Tesseract.
+- Image preprocessing using OpenCV.
+- English and Hindi OCR language support.
+- Process a maximum of five PDF pages per OCR request.
+- Identify labelled issue dates and expiry dates.
+- Support common numeric date formats and two-digit years.
+- Display extracted dates as editable suggestions in the React interface.
+- Require explicit user confirmation before saving extracted dates.
+- Preserve original uploaded documents during OCR processing.
+- Authenticated OCR API with user-specific document access.
+- Automated tests for date extraction and OCR API permissions.
+
 ### Development environment
 
 - Docker Compose configuration for frontend, backend, and database.
@@ -100,9 +116,7 @@ The following features are implemented in the current development version and ha
 
 These modules are part of the FlowSpace roadmap and are not yet complete. Their implementation will be documented here as development progresses.
 
-- **Documents:** Upload, list, view, download, and organize PDF and image documents.
-- **Expiry tracking:** Store issue and expiry dates and highlight upcoming renewals.
-- **OCR processing:** Tesseract, OpenCV, and PyMuPDF for extracting document information. Extracted dates will require user confirmation.
+
 - **Email reminders:** Notifications before and after document expiry and task deadlines.
 - **Calendar:** Display tasks, project deadlines, and document renewal dates together.
 - **Focus sessions:** Track focused work sessions and breaks.
@@ -118,6 +132,7 @@ These modules are part of the FlowSpace roadmap and are not yet complete. Their 
 | UI icons | Lucide React |
 | Backend | Python, Django 6, Django REST Framework |
 | Authentication | djangorestframework-simplejwt |
+| Document processing | PyMuPDF, Tesseract OCR, OpenCV |
 | Database | PostgreSQL 17 |
 | Database driver | psycopg |
 | Cross-origin requests | django-cors-headers |
@@ -371,7 +386,7 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | PATCH | `/documents/{id}/` | Update document metadata or replace file |
 | DELETE | `/documents/{id}/` | Delete document and uploaded file |
 | GET | `/documents/{id}/download/` | Download document securely |
-
+| POST | `/documents/{id}/ocr/` | Extract document text and suggest issue/expiry dates |
 A task can optionally reference a project using its `project` ID. The API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
 
 ### Postman notes

@@ -252,6 +252,13 @@ export const documentApi = {
       responseType: "blob",
     });
   },
+
+    extractDocumentText(documentId) {
+    return request(`/documents/${documentId}/ocr/`, {
+      method: "POST",
+      authenticated: true,
+    });
+  },
 };
 
 

@@ -7,7 +7,9 @@ from rest_framework.response import Response
 
 from .models import Document
 from .serializers import DocumentSerializer
+from .ocr import DocumentOCRException, extract_document_text
 
+from .metadata import extract_date_suggestions
 
 class DocumentViewSet(viewsets.ModelViewSet):
 
@@ -68,3 +70,23 @@ class DocumentViewSet(viewsets.ModelViewSet):
             filename=document.original_filename,
             content_type="application/octet-stream",
         )
+
+    @action(detail=True, methods=["post"], url_path="ocr")
+    def ocr(self, request, pk=None):
+        document = self.get_object()
+
+        try:
+            result = extract_document_text(document)
+
+            result["suggestions"] = extract_date_suggestions(result["text"])
+
+            return Response(
+                result,
+                status=status.HTTP_200_OK,
+            )
+
+        except DocumentOCRException as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
