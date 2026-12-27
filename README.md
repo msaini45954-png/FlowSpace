@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, and scheduled email reminders are implemented and tested locally. Calendar, focus sessions, goals, analytics, and production cloud storage remain on the roadmap.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, and the interactive Calendar module are implemented and tested locally. Focus sessions, goals, analytics, cloud storage, and production deployment hardening remain on the roadmap.
 
 ---
 
@@ -123,6 +123,18 @@ The following features are implemented in the current development version and ha
 - Redis is used as the Celery message broker.
 - Mailpit is used for local email capture and testing; the development configuration does not send reminder emails to real inboxes.
 
+### Calendar
+
+- Monthly calendar view with a six-week grid, previous/next month navigation, and a **Today** shortcut.
+- Displays dated tasks, project deadlines, and document expiry dates by combining the existing authenticated Task, Project, and Document APIs.
+- Uses separate visual event types and filters for **All events**, **Tasks**, **Projects**, and **Documents**.
+- Shows monthly event counts by type and a daily agenda for the selected date.
+- Includes dates from adjacent months; selecting one automatically navigates to that date's month.
+- Opens a read-only event details dialog from the daily agenda, with relevant task, project, or document metadata and description.
+- Supports closing the event details dialog with its close controls, by clicking the backdrop, or with the Escape key.
+- Parses date-only API fields as local calendar dates to avoid UTC-related day shifts.
+- Uses the existing data models and APIs; the Calendar does not create a separate event table or duplicate task, project, or document records.
+
 ### Development environment
 
 - Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
@@ -135,7 +147,6 @@ The following features are implemented in the current development version and ha
 
 These modules are part of the FlowSpace roadmap and are not yet complete:
 
-- **Calendar:** Display tasks, project deadlines, and document renewal dates together.
 - **Focus sessions:** Track focused work sessions and breaks.
 - **Goals:** Set and monitor personal or professional goals.
 - **Analytics:** Provide meaningful productivity summaries and trends.
@@ -165,28 +176,136 @@ These modules are part of the FlowSpace roadmap and are not yet complete:
 
 ```text
 FlowSpace/
+├── .env
+├── .env.example
+├── .gitignore
+├── LICENSE
+├── README.md
+├── docker-compose.yml
+│
 ├── backend/
-│   ├── accounts/             # Registration, login, profile and authentication
-│   ├── config/               # Django settings, URLs and Celery configuration
-│   ├── core/                 # Tasks, projects, APIs and core background tasks
-│   ├── documents/            # Document management, file handling and OCR
-│   ├── notifications/        # Reminder records, scheduling and email dispatch
 │   ├── Dockerfile
 │   ├── manage.py
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/       # Shared React components and authentication UI
-│   │   ├── lib/              # API client and frontend utilities
-│   │   ├── App.jsx
-│   │   ├── dashboard.css
-│   │   └── projects.css
-│   ├── Dockerfile.dev
-│   └── package.json
-├── .env.example              # Safe template for required environment variables
-├── .gitignore
-├── docker-compose.yml
-└── README.md
+│   ├── requirements.txt
+│   │
+│   ├── accounts/
+│   │   ├── migrations/
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── serializers.py
+│   │   ├── tests.py
+│   │   ├── urls.py
+│   │   └── views.py
+│   │
+│   ├── config/
+│   │   ├── __init__.py
+│   │   ├── asgi.py
+│   │   ├── celery.py
+│   │   ├── settings.py
+│   │   ├── urls.py
+│   │   └── wsgi.py
+│   │
+│   ├── core/
+│   │   ├── migrations/
+│   │   │   ├── 0001_initial.py
+│   │   │   ├── 0002_project_task_project_and_more.py
+│   │   │   └── __init__.py
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── serializers.py
+│   │   ├── tasks.py
+│   │   ├── tests.py
+│   │   ├── urls.py
+│   │   └── views.py
+│   │
+│   ├── documents/
+│   │   ├── migrations/
+│   │   │   ├── 0001_initial.py
+│   │   │   └── __init__.py
+│   │   ├── __pycache__/
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── metadata.py
+│   │   ├── models.py
+│   │   ├── ocr.py
+│   │   ├── serializers.py
+│   │   ├── tests.py
+│   │   ├── urls.py
+│   │   └── views.py
+│   │
+│   ├── notifications/
+│   │   ├── migrations/
+│   │   │   ├── 0001_initial.py
+│   │   │   └── __init__.py
+│   │   ├── __pycache__/
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── scheduler.py
+│   │   ├── tasks.py
+│   │   ├── tests.py
+│   │   └── views.py
+│   │
+│   └── media/
+│       └── documents/
+│           └── user_1/
+│               └── 5282df7abad948209a743198bbd3f8ca.pdf
+│
+└── frontend/
+    ├── .dockerignore
+    ├── .gitignore
+    ├── Dockerfile.dev
+    ├── README-FLOWSPACE-DASHBOARD.md
+    ├── README.md
+    ├── components.json
+    ├── package.json
+    ├── package-lock.json
+    ├── vite.config.js
+    ├── index.html
+    │
+    ├── public/
+    │   ├── apple-icon.png
+    │   ├── icon-dark-32x32.png
+    │   ├── icon-light-32x32.png
+    │   ├── icon.svg
+    │   ├── placeholder-logo.png
+    │   ├── placeholder-logo.svg
+    │   ├── placeholder-user.jpg
+    │   ├── placeholder.jpg
+    │   └── placeholder.svg
+    │
+    ├── src/
+    │   ├── App.jsx
+    │   ├── main.jsx
+    │   ├── dashboard.css
+    │   ├── index.css
+    │   ├── projects.css
+    │   │
+    │   ├── components/
+    │   │   ├── AuthPage.jsx
+    │   │   ├── auth.css
+    │   │   ├── CalendarPage.jsx
+    │   │   ├── CalendarPage.css
+    │   │   ├── DocumentsPage.jsx
+    │   │   ├── DocumentsPage.css
+    │   │   └── ui/
+    │   │       └── button.jsx
+    │   │
+    │   └── lib/
+    │       ├── api.js
+    │       └── utils.js
+    │
+    └── dist/
+        ├── index.html
+        ├── assets/
+        │   ├── index-BX6Q-3me.css
+        │   └── index-CM_wghNI.js
+        └── public assets copied at build time
 ```
 
 The structure above highlights the main application files; additional source files, tests, and migrations exist inside these directories.
@@ -210,7 +329,7 @@ Django periodic scheduler configuration
 Celery Beat ---> Redis ---> Celery Worker ---> Django email backend ---> Mailpit
 ```
 
-The backend scopes tasks, projects, documents, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders.
+The backend scopes tasks, projects, documents, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders.
 
 ## Getting started
 
@@ -444,6 +563,10 @@ A task belongs to one user and stores its title, description, status, priority, 
 ### Document
 
 A document belongs to one user and stores its title, description, category, uploaded file, original filename, optional issue date, optional expiry date, and timestamps. Uploaded files are stored locally during development and are accessible through authenticated download endpoints.
+
+### Calendar events
+
+The Calendar is a frontend aggregation of existing records rather than a separate database model. Task events use `Task.due_date`, project events use `Project.due_date`, and document events use `Document.expiry_date`. Event details are read from the corresponding API objects.
 
 ### ReminderLog
 
