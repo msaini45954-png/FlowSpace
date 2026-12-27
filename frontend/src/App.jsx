@@ -36,6 +36,7 @@ import "./dashboard.css";
 import "./projects.css";
 import AuthPage from "./components/AuthPage";
 import DocumentsPage from "./components/DocumentsPage";
+import CalendarPage from "./components/CalendarPage";
 import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
@@ -1653,6 +1654,8 @@ return (
             onToggleTask={toggleTask}
             onDeleteTask={deleteTask}
           />
+        ) : active === "calendar" ? (
+          <CalendarPage />
         ) : active === "documents" ? (
           <DocumentsPage />
         ) : (
