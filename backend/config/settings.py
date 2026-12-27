@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'core',
     'documents',
+    "notifications",
     'rest_framework',
     "corsheaders",
     "rest_framework_simplejwt.token_blacklist",
@@ -172,3 +173,72 @@ CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
 CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
 CORS_ALLOW_CREDENTIALS = True
 
+# Celery Configuration
+
+CELERY_BROKER_URL = os.getenv(
+    "CELERY_BROKER_URL",
+    "redis://redis:6379/0",
+)
+
+CELERY_ACCEPT_CONTENT = ["json"]
+
+CELERY_TASK_SERIALIZER = "json"
+
+CELERY_RESULT_SERIALIZER = "json"
+
+CELERY_TIMEZONE = "Asia/Kolkata"
+
+CELERY_ENABLE_UTC = True
+
+CELERY_TASK_TRACK_STARTED = True
+
+CELERY_TASK_IGNORE_RESULT = True
+
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# Email Configuration
+
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend",
+)
+
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+
+EMAIL_USE_TLS = (
+    os.getenv("EMAIL_USE_TLS", "False").lower() == "true"
+)
+
+EMAIL_USE_SSL = (
+    os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
+)
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL",
+    "notifications@flowspace.local",
+)
+
+EMAIL_TIMEOUT = 10
+
+
+# Celery Beat Schedule
+
+CELERY_BEAT_SCHEDULE = {
+    # Generate reminder records every 5 minutes.
+    "sync-reminders-every-5-minutes": {
+        "task": "notifications.tasks.sync_reminders",
+        "schedule": 300.0,
+    },
+
+    # Send emails for reminders that are due.
+    "dispatch-due-reminders-every-minute": {
+        "task": "notifications.tasks.dispatch_due_reminders",
+        "schedule": 60.0,
+    },
+}

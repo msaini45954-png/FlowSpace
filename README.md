@@ -2,9 +2,9 @@
 
 **FlowSpace** is an intelligent productivity and document-management workspace designed to bring tasks, projects, important documents, deadlines, and productivity insights together in one place.
 
-The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, and PostgreSQL database.
+The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-based text extraction, and user-confirmed document date extraction are implemented. Documents, OCR, reminders, and the remaining productivity modules are planned for upcoming development phases.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, and scheduled email reminders are implemented and tested locally. Calendar, focus sessions, goals, analytics, and production cloud storage remain on the roadmap.
 
 ---
 
@@ -22,8 +22,11 @@ The project is being developed as a full-stack SaaS application with a React fro
 - [Application URLs](#application-urls)
 - [API overview](#api-overview)
 - [Data model overview](#data-model-overview)
+- [Email reminder system](#email-reminder-system)
+- [Testing](#testing)
 - [Development workflow](#development-workflow)
 - [Security notes](#security-notes)
+- [Project progress](#project-progress)
 
 ---
 
@@ -87,7 +90,7 @@ The following features are implemented in the current development version and ha
 - Filter documents by category.
 - Display expiry status: valid, expiring soon, expired, or no expiry date.
 - React Documents interface connected to the backend API.
-- Automated API tests for authentication and document ownership.
+- Automated API tests for document ownership and related functionality.
 
 ### OCR-based document intelligence
 
@@ -105,24 +108,39 @@ The following features are implemented in the current development version and ha
 - Authenticated OCR API with user-specific document access.
 - Automated tests for date extraction and OCR API permissions.
 
+### Email reminders
+
+- Scheduled reminders for task deadlines and document expiry dates.
+- Reminder types include 30 days before, 14 days before, daily reminders during the final seven days, one hour before, and overdue notifications.
+- Daily reminders are scheduled for 9:00 AM in the `Asia/Kolkata` timezone.
+- Completed tasks stop receiving future pending reminders.
+- Changing a task deadline or document expiry date replaces stale pending reminders.
+- Deleting a task or document removes its related reminder records through database relationships.
+- Reminder records track pending, sent, and failed states, attempts, scheduled times, and delivery timestamps.
+- Deduplication keys prevent repeated scheduling of the same reminder.
+- Failed email attempts use a retry schedule, with a maximum of three attempts.
+- Celery Beat schedules reminder synchronization every five minutes and due-reminder dispatch every minute.
+- Redis is used as the Celery message broker.
+- Mailpit is used for local email capture and testing; the development configuration does not send reminder emails to real inboxes.
+
 ### Development environment
 
-- Docker Compose configuration for frontend, backend, and database.
-- PostgreSQL health check and persistent database volume.
+- Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
+- PostgreSQL and Redis health checks.
+- Persistent Docker volumes for PostgreSQL, Redis, and frontend dependencies.
 - Environment-variable based configuration.
 - `.env.example` template for local setup.
 
 ## Planned features
 
-These modules are part of the FlowSpace roadmap and are not yet complete. Their implementation will be documented here as development progresses.
+These modules are part of the FlowSpace roadmap and are not yet complete:
 
-
-- **Email reminders:** Notifications before and after document expiry and task deadlines.
 - **Calendar:** Display tasks, project deadlines, and document renewal dates together.
 - **Focus sessions:** Track focused work sessions and breaks.
 - **Goals:** Set and monitor personal or professional goals.
 - **Analytics:** Provide meaningful productivity summaries and trends.
 - **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
+- **Production email delivery:** Replace local Mailpit capture with a verified transactional email provider and production-ready delivery configuration.
 
 ## Technology stack
 
@@ -130,11 +148,14 @@ These modules are part of the FlowSpace roadmap and are not yet complete. Their 
 |---|---|
 | Frontend | React 19, Vite 8, Tailwind CSS 4 |
 | UI icons | Lucide React |
-| Backend | Python, Django 6, Django REST Framework |
+| Backend | Python 3.13, Django 6, Django REST Framework |
 | Authentication | djangorestframework-simplejwt |
 | Document processing | PyMuPDF, Tesseract OCR, OpenCV |
 | Database | PostgreSQL 17 |
 | Database driver | psycopg |
+| Background tasks | Celery |
+| Message broker | Redis 7 |
+| Local email testing | Mailpit |
 | Cross-origin requests | django-cors-headers |
 | Containers | Docker and Docker Compose |
 | API testing | Postman |
@@ -144,15 +165,15 @@ These modules are part of the FlowSpace roadmap and are not yet complete. Their 
 
 ```text
 FlowSpace/
-│
 ├── backend/
 │   ├── accounts/             # Registration, login, profile and authentication
-│   ├── config/               # Django project settings and root URLs
-│   ├── core/                 # Tasks, projects, serializers, APIs and migrations
+│   ├── config/               # Django settings, URLs and Celery configuration
+│   ├── core/                 # Tasks, projects, APIs and core background tasks
+│   ├── documents/            # Document management, file handling and OCR
+│   ├── notifications/        # Reminder records, scheduling and email dispatch
 │   ├── Dockerfile
 │   ├── manage.py
 │   └── requirements.txt
-│
 ├── frontend/
 │   ├── src/
 │   │   ├── components/       # Shared React components and authentication UI
@@ -162,16 +183,15 @@ FlowSpace/
 │   │   └── projects.css
 │   ├── Dockerfile.dev
 │   └── package.json
-│
 ├── .env.example              # Safe template for required environment variables
 ├── .gitignore
 ├── docker-compose.yml
 └── README.md
 ```
 
-The structure above highlights the main application files; additional source files and migrations may exist inside these directories.
+The structure above highlights the main application files; additional source files, tests, and migrations exist inside these directories.
 
-### High-level request flow
+### High-level request and background-task flow
 
 ```text
 React frontend (Vite)
@@ -183,9 +203,14 @@ Django REST Framework (/api/v1/)
         | Django ORM
         v
 PostgreSQL
+
+Django periodic scheduler configuration
+        |
+        v
+Celery Beat ---> Redis ---> Celery Worker ---> Django email backend ---> Mailpit
 ```
 
-The backend associates tasks and projects with the authenticated user. Project progress is calculated from the tasks assigned to that project.
+The backend scopes tasks, projects, documents, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders.
 
 ## Getting started
 
@@ -239,7 +264,7 @@ docker compose build
 docker compose up -d
 ```
 
-The backend container runs Django migrations during startup. PostgreSQL must pass its health check before the backend starts.
+The backend container runs Django migrations during startup. PostgreSQL and Redis must pass their health checks before the backend and Celery services start. Mailpit is started before the backend and worker so local SMTP delivery has a destination.
 
 ### 5. Check container status
 
@@ -247,7 +272,7 @@ The backend container runs Django migrations during startup. PostgreSQL must pas
 docker compose ps
 ```
 
-The database should show as `healthy`; the frontend and backend should show as running (`Up`).
+The database and Redis should show as `healthy`. The frontend, backend, Celery Worker, Celery Beat, and Mailpit should show as running (`Up`).
 
 ### 6. Check the backend health endpoint
 
@@ -281,6 +306,8 @@ The project reads local secrets from the root `.env` file. The `.env.example` fi
 | `DJANGO_SECRET_KEY` | Django application secret key |
 | `JWT_SIGNING_KEY` | Signing key used by JWT authentication |
 
+Docker Compose supplies the development container settings for the database host, Redis broker, and Mailpit SMTP host. The local email configuration uses Mailpit and `notifications@flowspace.local` as the sender. No real email provider credentials are needed for local reminder testing.
+
 Generate strong, unique values for the secrets. Do not reuse your email, GitHub, Windows, or other account passwords.
 
 **Never commit `.env` or real secret values to GitHub.** Only commit `.env.example` with placeholder values.
@@ -312,6 +339,10 @@ View logs for an individual service:
 ```bash
 docker compose logs -f backend
 docker compose logs -f frontend
+docker compose logs -f celery-worker
+docker compose logs -f celery-beat
+docker compose logs -f redis
+docker compose logs -f mailpit
 docker compose logs -f db
 ```
 
@@ -340,6 +371,9 @@ Avoid `docker compose down -v` unless you intentionally want to remove the Compo
 | Django backend | <http://localhost:8000> |
 | API base URL | <http://localhost:8000/api/v1/> |
 | Backend health check | <http://localhost:8000/api/v1/health/> |
+| Mailpit inbox UI | <http://localhost:8025> |
+
+Mailpit's web interface is bound to the local machine at `127.0.0.1:8025`. The backend and Celery Worker send SMTP mail to `mailpit:1025` over the Docker network. Redis is available to the Compose services at `redis:6379` and is not published as a host port in the current Compose configuration.
 
 ## API overview
 
@@ -387,6 +421,7 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | DELETE | `/documents/{id}/` | Delete document and uploaded file |
 | GET | `/documents/{id}/download/` | Download document securely |
 | POST | `/documents/{id}/ocr/` | Extract document text and suggest issue/expiry dates |
+
 A task can optionally reference a project using its `project` ID. The API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
 
 ### Postman notes
@@ -410,23 +445,81 @@ A task belongs to one user and stores its title, description, status, priority, 
 
 A document belongs to one user and stores its title, description, category, uploaded file, original filename, optional issue date, optional expiry date, and timestamps. Uploaded files are stored locally during development and are accessible through authenticated download endpoints.
 
+### ReminderLog
+
+A reminder log belongs to a user and is associated with exactly one task or one document. It stores the reminder type, target deadline/expiry boundary, scheduled time, unique deduplication key, delivery status, attempt count, sent timestamp, and last error. Deleting the associated task or document cascades to its reminder records.
+
+## Email reminder system
+
+### Reminder schedule
+
+For tasks, reminders are generated relative to the task's due date. For documents, the expiry boundary is midnight at the start of the day after the displayed expiry date, because a document remains valid throughout its expiry date.
+
+| Reminder | Task | Document |
+|---|---|---|
+| 30 days before | At the corresponding deadline offset | 9:00 AM, 30 days before expiry date |
+| 14 days before | At the corresponding deadline offset | 9:00 AM, 14 days before expiry date |
+| Daily | 9:00 AM on each of the final seven days before the deadline | 9:00 AM on each of the final seven days before expiry |
+| One hour before | One hour before the task deadline | 11:00 PM on the expiry date |
+| Overdue | When the task deadline has passed | Midnight after the expiry date |
+
+Daily reminder scheduling uses `Asia/Kolkata`. Reminder synchronization runs every five minutes, and due reminders are dispatched every minute. The dispatcher processes reminders in batches and validates the current task/document deadline before sending.
+
+Completed tasks no longer receive pending reminders. Changing a deadline or expiry date removes stale pending reminders and creates a schedule for the new target. Sent reminder history is retained when a schedule is updated. A retry is scheduled after a delivery failure; the retry delay increases from five to ten minutes, and a reminder is marked failed after the third unsuccessful attempt.
+
+### Local email testing with Mailpit
+
+Mailpit captures outgoing development emails so they can be inspected without sending them to actual email inboxes.
+
+1. Start the Compose services with `docker compose up -d`.
+2. Open the Mailpit inbox at <http://localhost:8025>.
+3. Trigger or wait for a due reminder and inspect the captured message.
+
+The backend and Celery Worker use `mailpit:1025` as their SMTP destination inside the Docker network. The Mailpit SMTP port is not published to the host in the current Compose file. Do not add production email credentials to the local `.env` for this workflow.
+
+**Delivery limitation:** The current database-backed send flow reduces concurrent duplicate processing, but SMTP delivery and the database transaction cannot provide a strict exactly-once guarantee. A process failure after the SMTP server accepts a message but before the database transaction commits can result in a duplicate on retry. A transactional outbox and provider-side idempotency should be considered before production email delivery.
+
+## Testing
+
+Run the notification tests:
+
+```bash
+docker compose exec backend python manage.py test notifications
+```
+
+Run the complete backend test suite:
+
+```bash
+docker compose exec backend python manage.py test
+```
+
+Run Django's system checks:
+
+```bash
+docker compose exec backend python manage.py check
+```
+
+Build the frontend for production:
+
+```bash
+docker compose exec frontend npm run build
+```
+
+The latest locally reported backend test run completed with **31 tests passing**. Re-run the commands above after pulling changes or modifying the code; test counts may change as new tests are added.
+
 ## Development workflow
 
 When adding or updating a feature:
 
 1. Make the code change locally.
 2. Run Django checks and migrations when backend models change.
-3. Run the frontend production build:
-
-   ```bash
-   docker compose exec frontend npm run build
-   ```
-
-4. Test API behaviour in Postman.
-5. Test the full user flow in the browser, including refresh/persistence where relevant.
-6. Review `git status` and ensure `.env` and other secrets are not staged.
-7. Commit the changes with a clear message and push to GitHub.
-8. Update this README's implemented-features section and roadmap when a module changes status.
+3. Run the relevant backend tests and the full backend test suite.
+4. Run the frontend production build when frontend files change.
+5. Test API behaviour in Postman.
+6. Test the full user flow in the browser, including refresh/persistence where relevant.
+7. Review `git status` and ensure `.env` and other secrets are not staged.
+8. Commit the changes with a clear message and push to GitHub.
+9. Update this README's implemented-features section and roadmap when a module changes status.
 
 ## Security notes
 
@@ -434,12 +527,11 @@ When adding or updating a feature:
 - Use unique, strong Django and JWT signing keys.
 - Do not expose JWT access tokens or refresh cookies.
 - Keep user-owned data scoped to the authenticated user in backend querysets.
-- The current Docker Compose setup uses Django's development server and is intended for local development, not production deployment. Production deployment requires a production-grade server, secure environment configuration, HTTPS, and a reviewed deployment setup.
-
----
+- The current Docker Compose setup uses Django's development server and is intended for local development, not production deployment. Production deployment requires a production-grade server, secure environment configuration, HTTPS, a reviewed deployment setup, durable background-task operations, and a production email provider.
+- Mailpit is a local testing service and is not a production email delivery provider.
 
 ## Project progress
 
 This README is the central project overview and development log. Update it as FlowSpace evolves so that the repository always explains what is implemented, what is being tested, and what is still planned.
 
-**Last documentation update:** 25 December 2026
+**Last documentation update:** 27 December 2026
