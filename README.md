@@ -176,21 +176,10 @@ These modules are part of the FlowSpace roadmap and are not yet complete:
 
 ```text
 FlowSpace/
-├── .env
-├── .env.example
-├── .gitignore
-├── LICENSE
-├── README.md
-├── docker-compose.yml
 │
 ├── backend/
-│   ├── Dockerfile
-│   ├── manage.py
-│   ├── requirements.txt
-│   │
 │   ├── accounts/
 │   │   ├── migrations/
-│   │   ├── __init__.py
 │   │   ├── admin.py
 │   │   ├── apps.py
 │   │   ├── serializers.py
@@ -208,10 +197,6 @@ FlowSpace/
 │   │
 │   ├── core/
 │   │   ├── migrations/
-│   │   │   ├── 0001_initial.py
-│   │   │   ├── 0002_project_task_project_and_more.py
-│   │   │   └── __init__.py
-│   │   ├── __init__.py
 │   │   ├── admin.py
 │   │   ├── apps.py
 │   │   ├── models.py
@@ -223,10 +208,6 @@ FlowSpace/
 │   │
 │   ├── documents/
 │   │   ├── migrations/
-│   │   │   ├── 0001_initial.py
-│   │   │   └── __init__.py
-│   │   ├── __pycache__/
-│   │   ├── __init__.py
 │   │   ├── admin.py
 │   │   ├── apps.py
 │   │   ├── metadata.py
@@ -239,10 +220,6 @@ FlowSpace/
 │   │
 │   ├── notifications/
 │   │   ├── migrations/
-│   │   │   ├── 0001_initial.py
-│   │   │   └── __init__.py
-│   │   ├── __pycache__/
-│   │   ├── __init__.py
 │   │   ├── admin.py
 │   │   ├── apps.py
 │   │   ├── models.py
@@ -251,61 +228,54 @@ FlowSpace/
 │   │   ├── tests.py
 │   │   └── views.py
 │   │
-│   └── media/
-│       └── documents/
-│           └── user_1/
-│               └── 5282df7abad948209a743198bbd3f8ca.pdf
+│   ├── Dockerfile
+│   ├── manage.py
+│   └── requirements.txt
 │
-└── frontend/
-    ├── .dockerignore
-    ├── .gitignore
-    ├── Dockerfile.dev
-    ├── README-FLOWSPACE-DASHBOARD.md
-    ├── README.md
-    ├── components.json
-    ├── package.json
-    ├── package-lock.json
-    ├── vite.config.js
-    ├── index.html
-    │
-    ├── public/
-    │   ├── apple-icon.png
-    │   ├── icon-dark-32x32.png
-    │   ├── icon-light-32x32.png
-    │   ├── icon.svg
-    │   ├── placeholder-logo.png
-    │   ├── placeholder-logo.svg
-    │   ├── placeholder-user.jpg
-    │   ├── placeholder.jpg
-    │   └── placeholder.svg
-    │
-    ├── src/
-    │   ├── App.jsx
-    │   ├── main.jsx
-    │   ├── dashboard.css
-    │   ├── index.css
-    │   ├── projects.css
-    │   │
-    │   ├── components/
-    │   │   ├── AuthPage.jsx
-    │   │   ├── auth.css
-    │   │   ├── CalendarPage.jsx
-    │   │   ├── CalendarPage.css
-    │   │   ├── DocumentsPage.jsx
-    │   │   ├── DocumentsPage.css
-    │   │   └── ui/
-    │   │       └── button.jsx
-    │   │
-    │   └── lib/
-    │       ├── api.js
-    │       └── utils.js
-    │
-    └── dist/
-        ├── index.html
-        ├── assets/
-        │   ├── index-BX6Q-3me.css
-        │   └── index-CM_wghNI.js
-        └── public assets copied at build time
+├── frontend/
+│   ├── public/
+│   │   ├── apple-icon.png
+│   │   ├── icon-dark-32x32.png
+│   │   ├── icon-light-32x32.png
+│   │   ├── icon.svg
+│   │   └── placeholder assets
+│   │
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ui/
+│   │   │   │   └── button.jsx
+│   │   │   ├── AuthPage.jsx
+│   │   │   ├── auth.css
+│   │   │   ├── CalendarPage.jsx
+│   │   │   ├── CalendarPage.css
+│   │   │   ├── DocumentsPage.jsx
+│   │   │   └── DocumentsPage.css
+│   │   │
+│   │   ├── lib/
+│   │   │   ├── api.js
+│   │   │   └── utils.js
+│   │   │
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   ├── dashboard.css
+│   │   ├── index.css
+│   │   └── projects.css
+│   │
+│   ├── .dockerignore
+│   ├── .gitignore
+│   ├── Dockerfile.dev
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.js
+│   ├── components.json
+│   └── README.md
+│
+├── .env.example
+├── .gitignore
+├── LICENSE
+├── README.md
+└── docker-compose.yml
 ```
 
 The structure above highlights the main application files; additional source files, tests, and migrations exist inside these directories.
