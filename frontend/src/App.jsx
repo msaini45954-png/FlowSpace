@@ -37,6 +37,7 @@ import "./projects.css";
 import AuthPage from "./components/AuthPage";
 import DocumentsPage from "./components/DocumentsPage";
 import CalendarPage from "./components/CalendarPage";
+import FocusPage from "./components/FocusPage";
 import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
@@ -1658,6 +1659,8 @@ return (
           <CalendarPage />
         ) : active === "documents" ? (
           <DocumentsPage />
+        ) : active === "focus" ? (
+          <FocusPage />
         ) : (
           <PlaceholderPage active={active} />
         )}

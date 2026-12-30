@@ -261,6 +261,49 @@ export const documentApi = {
   },
 };
 
+export const focusApi = {
+  getSessions() {
+    return request("/focus/sessions/", {
+      authenticated: true,
+    });
+  },
+
+  startSession(sessionData) {
+    return request("/focus/sessions/", {
+      method: "POST",
+      authenticated: true,
+      body: sessionData,
+    });
+  },
+
+  pauseSession(sessionId) {
+    return request(`/focus/sessions/${sessionId}/pause/`, {
+      method: "POST",
+      authenticated: true,
+    });
+  },
+
+  resumeSession(sessionId) {
+    return request(`/focus/sessions/${sessionId}/resume/`, {
+      method: "POST",
+      authenticated: true,
+    });
+  },
+
+  completeSession(sessionId) {
+    return request(`/focus/sessions/${sessionId}/complete/`, {
+      method: "POST",
+      authenticated: true,
+    });
+  },
+
+  cancelSession(sessionId) {
+    return request(`/focus/sessions/${sessionId}/cancel/`, {
+      method: "POST",
+      authenticated: true,
+    });
+  },
+};
 
 // Restore a previous login after the browser reloads.
 // The refresh token remains inside the backend's HttpOnly cookie.
