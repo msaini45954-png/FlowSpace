@@ -1,10 +1,10 @@
 # FlowSpace
 
-**FlowSpace** is an intelligent productivity and document-management workspace designed to bring tasks, projects, important documents, deadlines, and productivity insights together in one place.
+**FlowSpace** is an intelligent productivity and document-management workspace designed to bring tasks, projects, important documents, deadlines, focus sessions, and productivity insights together in one place.
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, and the interactive Calendar module are implemented and tested locally. Focus sessions, goals, analytics, cloud storage, and production deployment hardening remain on the roadmap.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, and Focus Sessions are implemented and tested locally. Goals, Analytics, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
 
 ---
 
@@ -39,7 +39,8 @@ FlowSpace is intended to be more than a basic to-do list. The goal is to provide
 - Store important documents and monitor their expiry dates.
 - Receive timely reminders for tasks and document renewals.
 - Use OCR-assisted document processing to reduce manual data entry.
-- Understand their productivity through useful summaries and analytics.
+- Plan focused work sessions and breaks, then review session history.
+- Understand productivity through useful summaries and analytics.
 
 ## Implemented features
 
@@ -48,8 +49,7 @@ The following features are implemented in the current development version and ha
 ### Authentication and account
 
 - User registration and login.
-- Authenticated profile retrieval.
-- Logout.
+- Authenticated profile retrieval and logout.
 - JWT access-token authentication.
 - Refresh-token handling through an HttpOnly cookie.
 - CSRF-protected authentication requests.
@@ -90,7 +90,6 @@ The following features are implemented in the current development version and ha
 - Filter documents by category.
 - Display expiry status: valid, expiring soon, expired, or no expiry date.
 - React Documents interface connected to the backend API.
-- Automated API tests for document ownership and related functionality.
 
 ### OCR-based document intelligence
 
@@ -106,7 +105,6 @@ The following features are implemented in the current development version and ha
 - Require explicit user confirmation before saving extracted dates.
 - Preserve original uploaded documents during OCR processing.
 - Authenticated OCR API with user-specific document access.
-- Automated tests for date extraction and OCR API permissions.
 
 ### Email reminders
 
@@ -127,13 +125,31 @@ The following features are implemented in the current development version and ha
 
 - Monthly calendar view with a six-week grid, previous/next month navigation, and a **Today** shortcut.
 - Displays dated tasks, project deadlines, and document expiry dates by combining the existing authenticated Task, Project, and Document APIs.
-- Uses separate visual event types and filters for **All events**, **Tasks**, **Projects**, and **Documents**.
-- Shows monthly event counts by type and a daily agenda for the selected date.
-- Includes dates from adjacent months; selecting one automatically navigates to that date's month.
-- Opens a read-only event details dialog from the daily agenda, with relevant task, project, or document metadata and description.
-- Supports closing the event details dialog with its close controls, by clicking the backdrop, or with the Escape key.
-- Parses date-only API fields as local calendar dates to avoid UTC-related day shifts.
-- Uses the existing data models and APIs; the Calendar does not create a separate event table or duplicate task, project, or document records.
+- Separate visual event types and filters for **All events**, **Tasks**, **Projects**, and **Documents**.
+- Monthly event counts by type and a daily agenda for the selected date.
+- Dates from adjacent months are selectable and navigate to their corresponding month.
+- Read-only event details dialog with relevant task, project, or document metadata and description.
+- Dialog can be closed with its close control, by clicking the backdrop, or with the Escape key.
+- Date-only API fields are parsed as local calendar dates to avoid UTC-related day shifts.
+- Uses existing data models and APIs; the Calendar does not create a separate event table or duplicate records.
+
+### Focus sessions and Pomodoro timer
+
+- Focus, Short Break, and Long Break session types with default durations of 25, 5, and 15 minutes.
+- Configurable session duration.
+- Start, pause, resume, complete, and cancel actions.
+- Optional link between a focus session and one of the current user's tasks.
+- Session state and elapsed time are persisted in PostgreSQL.
+- An active or paused session is restored after a page reload.
+- Session history with filters for all sessions, focus sessions, and breaks.
+- Daily focus statistics: completed focus time, completed focus sessions today, and total recorded sessions.
+- Break sessions are recorded in history but are not included in daily focus-time statistics.
+- One active or paused session per user is enforced by a database constraint.
+- Authenticated API endpoints restrict each user to their own sessions and tasks.
+- Browser notification permission can be enabled from the Focus page.
+- Sound alerts and browser notifications are triggered when a session finishes; background-tab behaviour has been tested locally.
+- Automatic Focus-to-Break cycling is not implemented yet; users select and start each session type manually.
+- Browser-closed push delivery is not implemented yet; it is planned as a separate Web Push enhancement.
 
 ### Development environment
 
@@ -145,13 +161,16 @@ The following features are implemented in the current development version and ha
 
 ## Planned features
 
-These modules are part of the FlowSpace roadmap and are not yet complete:
+These modules and improvements are part of the FlowSpace roadmap and are not yet complete:
 
-- **Focus sessions:** Track focused work sessions and breaks.
-- **Goals:** Set and monitor personal or professional goals.
-- **Analytics:** Provide meaningful productivity summaries and trends.
+- **Goals:** Set, organize, and monitor personal or professional goals, with progress tracking and task linking.
+- **Analytics:** Provide meaningful productivity summaries, trends, and historical insights.
+- **Automatic Pomodoro cycle:** Optionally move between Focus, Short Break, and Long Break sessions automatically.
+- **Web Push notifications:** Deliver session-finished notifications when the browser is closed or the app is not open, using a Service Worker and Web Push setup.
+- **Notification Center and Settings:** Centralize reminders and user preferences.
 - **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
 - **Production email delivery:** Replace local Mailpit capture with a verified transactional email provider and production-ready delivery configuration.
+- **Production deployment hardening:** Secure hosting, monitoring, backups, and deployment automation.
 
 ## Technology stack
 
@@ -159,6 +178,7 @@ These modules are part of the FlowSpace roadmap and are not yet complete:
 |---|---|
 | Frontend | React 19, Vite 8, Tailwind CSS 4 |
 | UI icons | Lucide React |
+| Browser alerts | Notification API and Web Audio API |
 | Backend | Python 3.13, Django 6, Django REST Framework |
 | Authentication | djangorestframework-simplejwt |
 | Document processing | PyMuPDF, Tesseract OCR, OpenCV |
@@ -179,97 +199,44 @@ FlowSpace/
 │
 ├── backend/
 │   ├── accounts/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── apps.py
-│   │   ├── serializers.py
-│   │   ├── tests.py
-│   │   ├── urls.py
-│   │   └── views.py
-│   │
 │   ├── config/
-│   │   ├── __init__.py
-│   │   ├── asgi.py
-│   │   ├── celery.py
-│   │   ├── settings.py
-│   │   ├── urls.py
-│   │   └── wsgi.py
-│   │
 │   ├── core/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── apps.py
-│   │   ├── models.py
-│   │   ├── serializers.py
-│   │   ├── tasks.py
-│   │   ├── tests.py
-│   │   ├── urls.py
-│   │   └── views.py
-│   │
 │   ├── documents/
+│   ├── notifications/
+│   ├── focus/
 │   │   ├── migrations/
+│   │   ├── __init__.py
 │   │   ├── admin.py
 │   │   ├── apps.py
-│   │   ├── metadata.py
 │   │   ├── models.py
-│   │   ├── ocr.py
 │   │   ├── serializers.py
 │   │   ├── tests.py
 │   │   ├── urls.py
 │   │   └── views.py
-│   │
-│   ├── notifications/
-│   │   ├── migrations/
-│   │   ├── admin.py
-│   │   ├── apps.py
-│   │   ├── models.py
-│   │   ├── scheduler.py
-│   │   ├── tasks.py
-│   │   ├── tests.py
-│   │   └── views.py
-│   │
 │   ├── Dockerfile
 │   ├── manage.py
 │   └── requirements.txt
 │
 ├── frontend/
 │   ├── public/
-│   │   ├── apple-icon.png
-│   │   ├── icon-dark-32x32.png
-│   │   ├── icon-light-32x32.png
-│   │   ├── icon.svg
-│   │   └── placeholder assets
-│   │
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ui/
-│   │   │   │   └── button.jsx
-│   │   │   ├── AuthPage.jsx
-│   │   │   ├── auth.css
-│   │   │   ├── CalendarPage.jsx
-│   │   │   ├── CalendarPage.css
-│   │   │   ├── DocumentsPage.jsx
-│   │   │   └── DocumentsPage.css
-│   │   │
-│   │   ├── lib/
-│   │   │   ├── api.js
-│   │   │   └── utils.js
-│   │   │
-│   │   ├── App.jsx
-│   │   ├── main.jsx
-│   │   ├── dashboard.css
-│   │   ├── index.css
-│   │   └── projects.css
-│   │
-│   ├── .dockerignore
-│   ├── .gitignore
-│   ├── Dockerfile.dev
-│   ├── index.html
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── vite.config.js
-│   ├── components.json
-│   └── README.md
+│   └── src/
+│       ├── components/
+│       │   ├── ui/
+│       │   ├── AuthPage.jsx
+│       │   ├── CalendarPage.jsx
+│       │   ├── CalendarPage.css
+│       │   ├── DocumentsPage.jsx
+│       │   ├── DocumentsPage.css
+│       │   ├── FocusPage.jsx
+│       │   └── FocusPage.css
+│       ├── lib/
+│       │   ├── api.js
+│       │   └── utils.js
+│       ├── App.jsx
+│       ├── main.jsx
+│       ├── dashboard.css
+│       ├── index.css
+│       └── projects.css
 │
 ├── .env.example
 ├── .gitignore
@@ -278,7 +245,7 @@ FlowSpace/
 └── docker-compose.yml
 ```
 
-The structure above highlights the main application files; additional source files, tests, and migrations exist inside these directories.
+The tree above highlights the main application files; additional source files, tests, and migrations exist inside these directories. Local-only files such as `.env`, uploaded media, `__pycache__`, and generated dependencies are intentionally not shown.
 
 ### High-level request and background-task flow
 
@@ -299,7 +266,7 @@ Django periodic scheduler configuration
 Celery Beat ---> Redis ---> Celery Worker ---> Django email backend ---> Mailpit
 ```
 
-The backend scopes tasks, projects, documents, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders.
+The backend scopes tasks, projects, documents, focus sessions, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders. Focus session state and elapsed time are stored in PostgreSQL; browser notifications and sound are handled by the frontend while it is running.
 
 ## Getting started
 
@@ -511,7 +478,21 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | GET | `/documents/{id}/download/` | Download document securely |
 | POST | `/documents/{id}/ocr/` | Extract document text and suggest issue/expiry dates |
 
-A task can optionally reference a project using its `project` ID. The API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
+### Focus sessions
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/focus/sessions/` | List the current user's sessions |
+| POST | `/focus/sessions/` | Start a focus or break session |
+| GET | `/focus/sessions/{id}/` | Retrieve session details |
+| POST | `/focus/sessions/{id}/pause/` | Pause a running session |
+| POST | `/focus/sessions/{id}/resume/` | Resume a paused session |
+| POST | `/focus/sessions/{id}/complete/` | Complete an active session |
+| POST | `/focus/sessions/{id}/cancel/` | Cancel an active session |
+
+A focus session can optionally reference a task using its `task` ID. The API exposes the task title as `task_title`. Users can only link their own tasks and access their own session records. Session status and elapsed time are controlled by the backend lifecycle actions, not by direct client-side updates.
+
+A task can optionally reference a project using its `project` ID. The Task API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
 
 ### Postman notes
 
@@ -541,6 +522,10 @@ The Calendar is a frontend aggregation of existing records rather than a separat
 ### ReminderLog
 
 A reminder log belongs to a user and is associated with exactly one task or one document. It stores the reminder type, target deadline/expiry boundary, scheduled time, unique deduplication key, delivery status, attempt count, sent timestamp, and last error. Deleting the associated task or document cascades to its reminder records.
+
+### FocusSession
+
+A focus session belongs to one user and may optionally reference one of that user's tasks. It stores the session type (`focus`, `short_break`, or `long_break`), status (`running`, `paused`, `completed`, or `cancelled`), planned duration, accumulated elapsed seconds, start time, last resume time, end time, and timestamps. The database enforces a positive planned duration and at most one running or paused session per user. Deleting a linked task leaves the session record intact and clears its task relationship.
 
 ## Email reminder system
 
@@ -574,6 +559,12 @@ The backend and Celery Worker use `mailpit:1025` as their SMTP destination insid
 
 ## Testing
 
+Run the Focus API tests:
+
+```bash
+docker compose exec backend python manage.py test focus
+```
+
 Run the notification tests:
 
 ```bash
@@ -586,10 +577,11 @@ Run the complete backend test suite:
 docker compose exec backend python manage.py test
 ```
 
-Run Django's system checks:
+Run Django's system checks and inspect Focus migrations:
 
 ```bash
 docker compose exec backend python manage.py check
+docker compose exec backend python manage.py showmigrations focus
 ```
 
 Build the frontend for production:
@@ -598,7 +590,7 @@ Build the frontend for production:
 docker compose exec frontend npm run build
 ```
 
-The latest locally reported backend test run completed with **31 tests passing**. Re-run the commands above after pulling changes or modifying the code; test counts may change as new tests are added.
+The Focus API test module contains 12 tests. The latest locally reported full backend test run after adding Focus Sessions passed. Re-run the commands above after pulling changes or modifying the code; test counts may change as new tests are added.
 
 ## Development workflow
 
@@ -610,16 +602,19 @@ When adding or updating a feature:
 4. Run the frontend production build when frontend files change.
 5. Test API behaviour in Postman.
 6. Test the full user flow in the browser, including refresh/persistence where relevant.
-7. Review `git status` and ensure `.env` and other secrets are not staged.
+7. Review `git status` and ensure `.env`, uploaded media, and other secrets are not staged.
 8. Commit the changes with a clear message and push to GitHub.
 9. Update this README's implemented-features section and roadmap when a module changes status.
 
 ## Security notes
 
 - Keep `.env` local and excluded from Git.
+- Do not commit uploaded user documents from `backend/media/`.
 - Use unique, strong Django and JWT signing keys.
 - Do not expose JWT access tokens or refresh cookies.
 - Keep user-owned data scoped to the authenticated user in backend querysets.
+- Browser notifications require the user's permission. Sound playback may require an explicit user interaction to initialize browser audio.
+- The current Focus alerts work while the app/browser is running and the tested page is in a background tab. They are not a replacement for Web Push and are not guaranteed after the browser is fully closed.
 - The current Docker Compose setup uses Django's development server and is intended for local development, not production deployment. Production deployment requires a production-grade server, secure environment configuration, HTTPS, a reviewed deployment setup, durable background-task operations, and a production email provider.
 - Mailpit is a local testing service and is not a production email delivery provider.
 
@@ -627,4 +622,4 @@ When adding or updating a feature:
 
 This README is the central project overview and development log. Update it as FlowSpace evolves so that the repository always explains what is implemented, what is being tested, and what is still planned.
 
-**Last documentation update:** 27 December 2026
+**Last documentation update:** 30 December 2026
