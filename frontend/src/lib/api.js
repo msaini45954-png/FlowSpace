@@ -483,6 +483,58 @@ export const analyticsApi = {
 
 
 // =========================================
+// NOTIFICATION API
+// =========================================
+
+export const notificationApi = {
+  getNotifications(filters = {}) {
+    const params = new URLSearchParams();
+
+    if (filters.is_read !== undefined) {
+      params.set("is_read", String(filters.is_read));
+    }
+
+    const query = params.toString();
+
+    return request(
+      `/notifications/${query ? `?${query}` : ""}`,
+      {
+        authenticated: true,
+      },
+    );
+  },
+
+  getUnreadCount() {
+    return request("/notifications/unread-count/", {
+      authenticated: true,
+    });
+  },
+
+  markAllRead() {
+    return request("/notifications/mark-all-read/", {
+      method: "POST",
+      authenticated: true,
+    });
+  },
+
+  updateNotification(notificationId, updates) {
+    return request(`/notifications/${notificationId}/`, {
+      method: "PATCH",
+      authenticated: true,
+      body: updates,
+    });
+  },
+
+  deleteNotification(notificationId) {
+    return request(`/notifications/${notificationId}/`, {
+      method: "DELETE",
+      authenticated: true,
+    });
+  },
+};
+
+
+// =========================================
 // SESSION RESTORATION
 // =========================================
 

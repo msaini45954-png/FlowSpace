@@ -115,3 +115,79 @@ class ReminderLog(models.Model):
             f"{self.get_reminder_type_display()} "
             f"- {target} - {self.status}"
         )
+
+class Notification(models.Model):
+
+    class NotificationType(models.TextChoices):
+        TASK_REMINDER = "task_reminder", "Task Reminder"
+        DOCUMENT_REMINDER = "document_reminder", "Document Reminder"
+        SYSTEM = "system", "System"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    title = models.CharField(
+        max_length=200,
+    )
+
+    message = models.TextField()
+
+    notification_type = models.CharField(
+        max_length=30,
+        choices=NotificationType.choices,
+    )
+
+    task = models.ForeignKey(
+        "core.Task",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="notifications",
+    )
+
+    document = models.ForeignKey(
+        "documents.Document",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="notifications",
+    )
+
+    # One in-app notification per reminder.
+    # This prevents duplicate notifications.
+    reminder_log = models.OneToOneField(
+        "notifications.ReminderLog",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="in_app_notification",
+    )
+
+    is_read = models.BooleanField(
+        default=False,
+    )
+
+    read_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["user", "is_read", "-created_at"],
+                name="notif_user_read_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.user}"

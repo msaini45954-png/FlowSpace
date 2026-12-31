@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, Goals, and Analytics are implemented and tested locally. Notification Center, Settings, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, Goals, Analytics, and Notification Center are implemented and tested locally. Settings and production deployment hardening remain on the roadmap.
 
 ---
 
@@ -191,6 +191,23 @@ The following features are implemented in the current development version and ha
 
 **Analytics date-range behaviour:** The selected date range controls the daily activity and trend data. Account-wide task, project, focus, and goal summaries are calculated from the existing account records, while today's focus statistics remain specific to the current day.
 
+### Notification Center
+
+- Automatically create in-app notifications from due task and document reminders.
+- Separate notification types for task reminders, document reminders, and system notifications.
+- Display notification title, message, and creation date.
+- Track read and unread notification states.
+- Display the current unread notification count.
+- Mark individual notifications as read or unread.
+- Mark all notifications as read.
+- Delete individual notifications.
+- Prevent duplicate in-app notifications for the same reminder using a one-to-one relationship.
+- Preserve in-app notifications even when email delivery fails.
+- User-specific notification access through authenticated API endpoints.
+- Notification dropdown integrated into the React application.
+- Loading, error, and empty states.
+- Responsive notification interface for desktop, tablet, and mobile layouts.
+
 ### Development environment
 
 - Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
@@ -203,7 +220,7 @@ The following features are implemented in the current development version and ha
 
 These modules and improvements are part of the FlowSpace roadmap and are not yet complete:
 
-- **Notification Center and Settings:** Centralize reminders and user preferences.
+- **Settings:** Manage account details, notification preferences, and application preferences.
 - **Automatic Pomodoro cycle:** Optionally move between Focus, Short Break, and Long Break sessions automatically.
 - **Web Push notifications:** Deliver session-finished notifications when the browser is closed or the app is not open, using a Service Worker and Web Push setup.
 - **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
@@ -658,6 +675,22 @@ The date-range parameter controls daily activity data. Account-wide task, projec
 
 Analytics endpoints only return data belonging to the authenticated user.
 
+### Notifications
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/notifications/` | List the current user's notifications |
+| GET | `/notifications/?is_read=true` | List read notifications |
+| GET | `/notifications/?is_read=false` | List unread notifications |
+| GET | `/notifications/unread-count/` | Retrieve unread notification count |
+| POST | `/notifications/mark-all-read/` | Mark all notifications as read |
+| PATCH | `/notifications/{id}/` | Update notification read status |
+| DELETE | `/notifications/{id}/` | Delete a notification |
+
+Notifications are automatically generated when scheduled task or document reminders become due. Each reminder can create only one associated in-app notification.
+
+Notifications are restricted to their owning authenticated user.
+
 ### Postman notes
 
 - For protected endpoints, choose **Authorization → Bearer Token** and paste the current access token.
@@ -686,6 +719,14 @@ The Calendar is a frontend aggregation of existing records rather than a separat
 ### ReminderLog
 
 A reminder log belongs to a user and is associated with exactly one task or one document. It stores the reminder type, target deadline/expiry boundary, scheduled time, unique deduplication key, delivery status, attempt count, sent timestamp, and last error. Deleting the associated task or document cascades to its reminder records.
+
+### Notification
+
+A notification belongs to one user and stores its title, message, notification type, read status, optional read timestamp, and creation timestamp.
+
+A notification can optionally reference a task, a document, and one reminder log. The one-to-one relationship with ReminderLog prevents multiple in-app notifications from being created for the same reminder.
+
+Deleting a task or document preserves the notification record and clears its corresponding relationship. Deleting the associated reminder log also preserves the notification.
 
 ### FocusSession
 
@@ -800,9 +841,11 @@ Build the frontend for production:
 docker compose run --rm frontend npm run build
 ```
 
-The Analytics API test module contains 10 tests. The latest locally reported complete backend test run after implementing Analytics passed all 68 tests. The frontend production build also completed successfully after the Analytics UI and API integration.
+The Analytics API test module contains 10 tests.
 
-Re-run the commands above after pulling changes or modifying the code.
+The Notification Center test module contains 15 tests covering reminder-generated notifications, API authentication, user isolation, read/unread operations, unread count, and deletion.
+
+The latest complete backend test run passed all 83 tests. The frontend production build completed successfully after Notification Center integration.
 
 ## Development workflow
 

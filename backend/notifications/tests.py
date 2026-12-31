@@ -1,4 +1,3 @@
-
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -11,7 +10,9 @@ from django.utils import timezone
 from core.models import Task
 from documents.models import Document
 
-from .models import ReminderLog
+from rest_framework.test import APIClient
+
+from .models import Notification, ReminderLog
 from .scheduler import (
     build_reminder_schedule,
     get_document_expiry_boundary,
@@ -581,3 +582,333 @@ class ReminderEmailTests(TestCase):
                 pk=reminder.id
             ).exists()
         )
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="notifications@flowspace.local",
+)
+class InAppNotificationTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="inapp-test@example.com",
+            email="inapp-test@example.com",
+            password="TestPassword123!",
+        )
+
+    def create_overdue_task(self):
+        task = Task.objects.create(
+            user=self.user,
+            title="In-App Notification Test Task",
+            due_date=timezone.now() - timedelta(hours=1),
+            status=Task.Status.PENDING,
+        )
+
+        sync_task_reminders(task)
+
+        reminder = ReminderLog.objects.get(
+            task=task,
+            reminder_type=ReminderLog.ReminderType.OVERDUE,
+        )
+
+        return task, reminder
+
+    def test_task_reminder_creates_in_app_notification(self):
+        task, reminder = self.create_overdue_task()
+
+        result = process_reminder(reminder.id)
+
+        notification = Notification.objects.get(
+            reminder_log=reminder,
+        )
+
+        self.assertEqual(result, "sent")
+        self.assertEqual(notification.user, self.user)
+        self.assertEqual(notification.task, task)
+        self.assertIsNone(notification.document)
+        self.assertEqual(
+            notification.notification_type,
+            Notification.NotificationType.TASK_REMINDER,
+        )
+        self.assertEqual(notification.title, "Task overdue")
+        self.assertFalse(notification.is_read)
+
+    def test_document_reminder_creates_in_app_notification(self):
+        document = Document.objects.create(
+            user=self.user,
+            title="In-App Notification Test Document",
+            category=Document.Category.PERSONAL,
+            file="documents/inapp-test.pdf",
+            original_filename="inapp-test.pdf",
+            expiry_date=timezone.localdate() - timedelta(days=1),
+        )
+
+        sync_document_reminders(document)
+
+        reminder = ReminderLog.objects.get(
+            document=document,
+            reminder_type=ReminderLog.ReminderType.OVERDUE,
+        )
+
+        result = process_reminder(reminder.id)
+
+        notification = Notification.objects.get(
+            reminder_log=reminder,
+        )
+
+        self.assertEqual(result, "sent")
+        self.assertEqual(notification.document, document)
+        self.assertIsNone(notification.task)
+        self.assertEqual(
+            notification.notification_type,
+            Notification.NotificationType.DOCUMENT_REMINDER,
+        )
+        self.assertEqual(notification.title, "Document expired")
+        self.assertFalse(notification.is_read)
+
+    @patch(
+        "notifications.tasks.send_mail",
+        side_effect=RuntimeError("SMTP unavailable"),
+    )
+    def test_notification_is_created_when_email_fails(
+        self,
+        mock_send,
+    ):
+        _, reminder = self.create_overdue_task()
+
+        result = process_reminder(reminder.id)
+
+        self.assertEqual(result, "failed")
+
+        self.assertTrue(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).exists()
+        )
+
+        reminder.refresh_from_db()
+
+        self.assertEqual(
+            reminder.status,
+            ReminderLog.Status.PENDING,
+        )
+
+    def test_notification_is_created_when_email_is_missing(self):
+        _, reminder = self.create_overdue_task()
+
+        self.user.email = ""
+        self.user.save(update_fields=["email"])
+
+        result = process_reminder(reminder.id)
+
+        self.assertEqual(result, "failed")
+
+        self.assertTrue(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).exists()
+        )
+
+        reminder.refresh_from_db()
+
+        self.assertEqual(
+            reminder.status,
+            ReminderLog.Status.FAILED,
+        )
+
+    def test_same_reminder_does_not_create_duplicate_notifications(self):
+        _, reminder = self.create_overdue_task()
+
+        first_result = process_reminder(reminder.id)
+        second_result = process_reminder(reminder.id)
+
+        self.assertEqual(first_result, "sent")
+        self.assertEqual(second_result, "skipped")
+
+        self.assertEqual(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).count(),
+            1,
+        )
+
+class NotificationAPITests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="notification-api@example.com",
+            email="notification-api@example.com",
+            password="TestPassword123!",
+        )
+
+        self.other_user = User.objects.create_user(
+            username="other-notification@example.com",
+            email="other-notification@example.com",
+            password="TestPassword123!",
+        )
+
+        self.client = APIClient()
+
+        self.url = "/api/v1/notifications/"
+
+        self.client.force_authenticate(user=self.user)
+
+        self.notification = self.create_notification(
+            user=self.user,
+            title="Test Notification",
+        )
+
+        self.other_notification = self.create_notification(
+            user=self.other_user,
+            title="Other User Notification",
+        )
+
+    def create_notification(self, user, title="Notification"):
+        return Notification.objects.create(
+            user=user,
+            title=title,
+            message="Test notification message.",
+            notification_type=Notification.NotificationType.SYSTEM,
+        )
+
+    def test_notification_list_requires_authentication(self):
+        client = APIClient()
+
+        response = client.get(self.url)
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_user_only_sees_own_notifications(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+        self.assertEqual(
+            response.data[0]["id"],
+            self.notification.id,
+        )
+
+    def test_unread_count_returns_correct_count(self):
+        self.create_notification(
+            user=self.user,
+            title="Second Notification",
+        )
+
+        self.create_notification(
+            user=self.other_user,
+            title="Other Notification",
+        )
+
+        response = self.client.get(
+            f"{self.url}unread-count/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["unread_count"], 2)
+
+    def test_notification_can_be_filtered_by_read_status(self):
+        self.notification.is_read = True
+        self.notification.save()
+
+        response = self.client.get(
+            self.url,
+            {"is_read": "false"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 0)
+
+        response = self.client.get(
+            self.url,
+            {"is_read": "true"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+    def test_notification_can_be_marked_as_read(self):
+        response = self.client.patch(
+            f"{self.url}{self.notification.id}/",
+            {"is_read": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.notification.refresh_from_db()
+
+        self.assertTrue(self.notification.is_read)
+        self.assertIsNotNone(self.notification.read_at)
+
+    def test_notification_can_be_marked_as_unread(self):
+        self.notification.is_read = True
+        self.notification.read_at = timezone.now()
+        self.notification.save()
+
+        response = self.client.patch(
+            f"{self.url}{self.notification.id}/",
+            {"is_read": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.notification.refresh_from_db()
+
+        self.assertFalse(self.notification.is_read)
+        self.assertIsNone(self.notification.read_at)
+
+    def test_mark_all_notifications_as_read(self):
+        self.create_notification(
+            user=self.user,
+            title="Second Notification",
+        )
+
+        response = self.client.post(
+            f"{self.url}mark-all-read/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["updated_count"], 2)
+
+        self.assertFalse(
+            Notification.objects.filter(
+                user=self.user,
+                is_read=False,
+            ).exists()
+        )
+
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.other_user,
+                is_read=False,
+            ).exists()
+        )
+
+    def test_notification_can_be_deleted(self):
+        response = self.client.delete(
+            f"{self.url}{self.notification.id}/"
+        )
+
+        self.assertEqual(response.status_code, 204)
+
+        self.assertFalse(
+            Notification.objects.filter(
+                pk=self.notification.id,
+            ).exists()
+        )
+
+    def test_user_cannot_access_other_users_notification(self):
+        response = self.client.get(
+            f"{self.url}{self.other_notification.id}/"
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_user_cannot_delete_other_users_notification(self):
+        response = self.client.delete(
+            f"{self.url}{self.other_notification.id}/"
+        )
+
+        self.assertEqual(response.status_code, 404)

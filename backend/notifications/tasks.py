@@ -9,7 +9,7 @@ from django.utils import timezone
 from core.models import Task
 from documents.models import Document
 
-from .models import ReminderLog
+from .models import Notification, ReminderLog
 from .scheduler import (
     sync_all_reminders,
     get_document_expiry_boundary,
@@ -114,6 +114,106 @@ def build_reminder_email(reminder, target):
 
     return subject, message
 
+def create_in_app_notification(reminder, target, deadline):
+    """Create one in-app notification for a due reminder."""
+
+    reminder_type = reminder.reminder_type
+
+    if reminder.task_id:
+        notification_type = (
+            Notification.NotificationType.TASK_REMINDER
+        )
+
+        titles = {
+            ReminderLog.ReminderType.THIRTY_DAYS:
+                "Task due in 30 days",
+            ReminderLog.ReminderType.FOURTEEN_DAYS:
+                "Task due in 14 days",
+            ReminderLog.ReminderType.DAILY:
+                "Task deadline approaching",
+            ReminderLog.ReminderType.ONE_HOUR:
+                "Task due in 1 hour",
+            ReminderLog.ReminderType.OVERDUE:
+                "Task overdue",
+        }
+
+        descriptions = {
+            ReminderLog.ReminderType.THIRTY_DAYS:
+                "is due in 30 days.",
+            ReminderLog.ReminderType.FOURTEEN_DAYS:
+                "is due in 14 days.",
+            ReminderLog.ReminderType.DAILY:
+                "deadline is approaching.",
+            ReminderLog.ReminderType.ONE_HOUR:
+                "is due in approximately one hour.",
+            ReminderLog.ReminderType.OVERDUE:
+                "deadline has passed.",
+        }
+
+        deadline_text = deadline.strftime(
+            "%d %B %Y, %I:%M %p IST"
+        )
+
+        message = (
+            f'"{target.title}" {descriptions[reminder_type]} '
+            f"Deadline: {deadline_text}"
+        )
+
+        task = target
+        document = None
+
+    else:
+        notification_type = (
+            Notification.NotificationType.DOCUMENT_REMINDER
+        )
+
+        titles = {
+            ReminderLog.ReminderType.THIRTY_DAYS:
+                "Document expires in 30 days",
+            ReminderLog.ReminderType.FOURTEEN_DAYS:
+                "Document expires in 14 days",
+            ReminderLog.ReminderType.DAILY:
+                "Document expiry approaching",
+            ReminderLog.ReminderType.ONE_HOUR:
+                "Document expires in 1 hour",
+            ReminderLog.ReminderType.OVERDUE:
+                "Document expired",
+        }
+
+        descriptions = {
+            ReminderLog.ReminderType.THIRTY_DAYS:
+                "will expire in 30 days.",
+            ReminderLog.ReminderType.FOURTEEN_DAYS:
+                "will expire in 14 days.",
+            ReminderLog.ReminderType.DAILY:
+                "expiry date is approaching.",
+            ReminderLog.ReminderType.ONE_HOUR:
+                "expires in approximately one hour.",
+            ReminderLog.ReminderType.OVERDUE:
+                "has expired.",
+        }
+
+        expiry_date = deadline.date() - timedelta(days=1)
+
+        message = (
+            f'"{target.title}" {descriptions[reminder_type]} '
+            f"Expiry date: {expiry_date.strftime('%d %B %Y')}"
+        )
+
+        task = None
+        document = target
+
+    Notification.objects.get_or_create(
+        reminder_log=reminder,
+        defaults={
+            "user": reminder.user,
+            "title": titles[reminder_type],
+            "message": message,
+            "notification_type": notification_type,
+            "task": task,
+            "document": document,
+        },
+    )
 
 def process_reminder(reminder_id):
     """Send one due reminder and update its delivery status."""
@@ -184,7 +284,11 @@ def process_reminder(reminder_id):
                 return "stale"
 
             recipient_email = document.user.email
-
+        create_in_app_notification(
+            reminder=reminder,
+            target=task if reminder.task_id else document,
+            deadline=target,
+        )
         # A missing email address is a permanent delivery problem
         # until the user updates their account.
         if not recipient_email:

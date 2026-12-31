@@ -40,7 +40,13 @@ import CalendarPage from "./components/CalendarPage";
 import FocusPage from "./components/FocusPage";
 import GoalsPage from "./components/GoalsPage";
 import AnalyticsPage from "./components/AnalyticsPage";
-import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
+import {
+  authApi,
+  taskApi,
+  projectApi,
+  notificationApi,
+  restoreSession,
+} from "./lib/api";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -319,6 +325,13 @@ function Topbar({
   apiStatus,
   activeLabel,
   user,
+  notifications,
+  unreadCount,
+  notificationLoading,
+  notificationError,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
+  onDeleteNotification,
 }) {
   return (
     <header className="topbar">
@@ -363,29 +376,102 @@ function Topbar({
             onClick={onNotifications}
           >
             <Bell size={19} />
-            <i />
+            {unreadCount > 0 && (
+              <span className="notification-badge">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </button>
           {notificationsOpen && (
             <div className="notification-popover">
               <div className="popover-title">
                 <strong>Notifications</strong>
-                <span>2 new</span>
+                <span>{unreadCount} unread</span>
+                <button
+                  type="button"
+                  onClick={onMarkAllNotificationsRead}
+                  disabled={unreadCount === 0}
+                >
+                  Mark all read
+                </button>
               </div>
-              <div className="notification-item">
-                <span className="notification-dot violet-dot" />
-                <div>
-                  <strong>Upcoming renewal</strong>
-                  <p>Your car insurance expires in 2 days.</p>
-                  <small>Just now</small>
-                </div>
-              </div>
-              <div className="notification-item">
-                <span className="notification-dot mint-dot" />
-                <div>
-                  <strong>Weekly summary is ready</strong>
-                  <p>Take a look at your productivity this week.</p>
-                  <small>2 hours ago</small>
-                </div>
+              <div className="notification-list">
+                {notificationLoading ? (
+                  <div className="notification-state">
+                    Loading notifications...
+                  </div>
+                ) : notificationError ? (
+                  <div className="notification-state notification-error">
+                    {notificationError}
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div className="notification-state">
+                    <Bell size={22} />
+                    <p>No notifications yet.</p>
+                  </div>
+                ) : (
+                  notifications.map((notification) => (
+                    <div
+                      className={`notification-item ${
+                        notification.is_read
+                          ? "notification-read"
+                          : "notification-unread"
+                      }`}
+                      key={notification.id}
+                    >
+                      <span
+                        className={`notification-dot ${
+                          notification.is_read ? "mint-dot" : "violet-dot"
+                        }`}
+                      />
+
+                      <div className="notification-content">
+                        <strong>{notification.title}</strong>
+
+                        <p>{notification.message}</p>
+
+                        <small>
+                          {new Date(notification.created_at).toLocaleString(
+                            "en-IN",
+                            {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )}
+                        </small>
+
+                        <div className="notification-actions">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onMarkNotificationRead(
+                                notification.id,
+                                !notification.is_read,
+                              )
+                            }
+                          >
+                            {notification.is_read
+                              ? "Mark unread"
+                              : "Mark as read"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDeleteNotification(notification.id)
+                            }
+                          >
+                            <Trash2 size={12} />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -1444,6 +1530,10 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
   const [apiStatus, setApiStatus] = useState("checking");
   const [authStatus, setAuthStatus] = useState("loading");
   const [currentUser, setCurrentUser] = useState(null);
@@ -1459,6 +1549,82 @@ export default function App() {
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState(null);
+
+  async function loadNotifications() {
+    setNotificationLoading(true);
+    setNotificationError("");
+
+    try {
+      const response = await notificationApi.getNotifications();
+
+      const notificationList = Array.isArray(response)
+        ? response
+        : response.results || [];
+
+      setNotifications(notificationList);
+    } catch (error) {
+      setNotificationError(error.message);
+    } finally {
+      setNotificationLoading(false);
+    }
+  }
+
+  async function refreshUnreadCount() {
+    try {
+      const response = await notificationApi.getUnreadCount();
+      setUnreadCount(response.unread_count || 0);
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  }
+
+  async function markNotificationRead(notificationId, isRead) {
+    try {
+      const updatedNotification =
+        await notificationApi.updateNotification(notificationId, {
+          is_read: isRead,
+        });
+
+      setNotifications((current) =>
+        current.map((notification) =>
+          notification.id === notificationId
+            ? updatedNotification
+            : notification,
+        ),
+      );
+
+      await refreshUnreadCount();
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      await notificationApi.markAllRead();
+
+      await loadNotifications();
+      await refreshUnreadCount();
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  }
+
+  async function deleteNotification(notificationId) {
+    try {
+      await notificationApi.deleteNotification(notificationId);
+
+      setNotifications((current) =>
+        current.filter(
+          (notification) => notification.id !== notificationId,
+        ),
+      );
+
+      await refreshUnreadCount();
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1502,6 +1668,37 @@ export default function App() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotificationError("");
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function loadUnreadCount() {
+      try {
+        const response = await notificationApi.getUnreadCount();
+
+        if (!cancelled) {
+          setUnreadCount(response.unread_count || 0);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setNotificationError(error.message);
+        }
+      }
+    }
+
+    loadUnreadCount();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus]);
 
   useEffect(() => {
     if (authStatus !== "authenticated") return undefined;
@@ -1733,6 +1930,17 @@ export default function App() {
     setNotificationsOpen(false);
   }
 
+  function toggleNotifications() {
+    const willOpen = !notificationsOpen;
+
+    setNotificationsOpen(willOpen);
+
+    if (willOpen) {
+      loadNotifications();
+      refreshUnreadCount();
+    }
+  }
+
   async function handleLogin(credentials) {
     setAuthLoading(true);
     setAuthError("");
@@ -1833,11 +2041,18 @@ export default function App() {
           search={search}
           setSearch={setSearch}
           onMenu={() => setMobileOpen(true)}
-          onNotifications={() => setNotificationsOpen((open) => !open)}
+          onNotifications={toggleNotifications}
           notificationsOpen={notificationsOpen}
           apiStatus={apiStatus}
           activeLabel={activeLabel}
           user={currentUser}
+          notifications={notifications}
+          unreadCount={unreadCount}
+          notificationLoading={notificationLoading}
+          notificationError={notificationError}
+          onMarkNotificationRead={markNotificationRead}
+          onMarkAllNotificationsRead={markAllNotificationsRead}
+          onDeleteNotification={deleteNotification}
         />
 
         <main className="page-content">
