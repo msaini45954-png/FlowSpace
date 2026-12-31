@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
-  CalendarClock,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -18,7 +17,6 @@ import {
   LayoutDashboard,
   ListTodo,
   Menu,
-  MoreHorizontal,
   Plus,
   Pencil,
   ArrowLeft,
@@ -45,12 +43,11 @@ import {
   authApi,
   taskApi,
   projectApi,
+  documentApi,
+  analyticsApi,
   notificationApi,
   restoreSession,
 } from "./lib/api";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 
 const navigation = [
   {
@@ -153,34 +150,6 @@ function mapProjectFromApi(apiProject) {
   };
 }
 
-const deadlines = [
-  {
-    title: "Car insurance renewal",
-    type: "Document renewal",
-    date: "In 2 days",
-    icon: FileClock,
-    color: "rose",
-  },
-  {
-    title: "Website redesign milestone",
-    type: "Project deadline",
-    date: "In 4 days",
-    icon: FlagIcon,
-    color: "violet",
-  },
-  {
-    title: "Driving licence review",
-    type: "Document expiry",
-    date: "In 12 days",
-    icon: CalendarClock,
-    color: "blue",
-  },
-];
-
-function FlagIcon(props) {
-  return <Target {...props} />;
-}
-
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -206,14 +175,17 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
           onClick={onClose}
         />
       )}
+
       <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
           <div className="brand-mark">
             <Sparkles size={19} strokeWidth={2.2} />
           </div>
+
           <span className="brand-name">
             flowspace<span>.</span>
           </span>
+
           <button
             className="icon-button sidebar-close"
             aria-label="Close navigation"
@@ -228,10 +200,12 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
           onClick={() => onNavigate("overview")}
         >
           <div className="workspace-avatar">F</div>
+
           <div className="workspace-copy">
             <strong>My workspace</strong>
             <span>Personal plan</span>
           </div>
+
           <ChevronDown size={16} className="muted-icon" />
         </button>
 
@@ -239,8 +213,10 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
           {navigation.map((group) => (
             <div className="nav-group" key={group.label}>
               <p className="nav-group-label">{group.label}</p>
+
               {group.items.map((item) => {
                 const Icon = item.icon;
+
                 return (
                   <button
                     className={`nav-item ${active === item.id ? "nav-item-active" : ""}`}
@@ -262,16 +238,7 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="storage-card">
-            <div className="storage-heading">
-              <span>Storage</span>
-              <span>2.4 GB of 10 GB</span>
-            </div>
-            <div className="storage-track">
-              <span />
-            </div>
-            <p>Your workspace is looking good.</p>
-          </div>
+
           <button
             className={`nav-item ${active === "settings" ? "nav-item-active" : ""}`}
             onClick={() => {
@@ -282,6 +249,7 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
             <Settings size={18} />
             <span>Settings</span>
           </button>
+
           <button
             className="nav-item"
             onClick={() => {
@@ -292,6 +260,7 @@ function Sidebar({ active, onNavigate, mobileOpen, onClose, user, onLogout }) {
             <CircleHelp size={18} />
             <span>Help & support</span>
           </button>
+
           <div className="profile-row">
             <div className="profile-avatar">
               {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
@@ -323,7 +292,6 @@ function Topbar({
   onMenu,
   onNotifications,
   notificationsOpen,
-  apiStatus,
   activeLabel,
   user,
   notifications,
@@ -343,33 +311,27 @@ function Topbar({
       >
         <Menu size={20} />
       </button>
+
       <div className="breadcrumbs">
         <span>Workspace</span>
         <ChevronRight size={15} />
         <strong>{activeLabel}</strong>
       </div>
+
       <div className="topbar-actions">
-        <div
-          className={`api-status api-status-${apiStatus}`}
-          title="Django health-check endpoint"
-        >
-          <span />
-          {apiStatus === "checking"
-            ? "Checking API"
-            : apiStatus === "connected"
-              ? "API connected"
-              : "API unavailable"}
-        </div>
         <label className="search-box">
           <Search size={17} />
+
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search anything..."
             aria-label="Search tasks"
           />
+
           <kbd>⌘ K</kbd>
         </label>
+
         <div className="notification-wrap">
           <button
             className={`icon-button notification-button ${notificationsOpen ? "icon-button-active" : ""}`}
@@ -377,17 +339,20 @@ function Topbar({
             onClick={onNotifications}
           >
             <Bell size={19} />
+
             {unreadCount > 0 && (
               <span className="notification-badge">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </button>
+
           {notificationsOpen && (
             <div className="notification-popover">
               <div className="popover-title">
                 <strong>Notifications</strong>
                 <span>{unreadCount} unread</span>
+
                 <button
                   type="button"
                   onClick={onMarkAllNotificationsRead}
@@ -396,6 +361,7 @@ function Topbar({
                   Mark all read
                 </button>
               </div>
+
               <div className="notification-list">
                 {notificationLoading ? (
                   <div className="notification-state">
@@ -477,6 +443,7 @@ function Topbar({
             </div>
           )}
         </div>
+
         <div className="topbar-avatar">
           {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
         </div>
@@ -490,17 +457,23 @@ function StatCard({ title, value, detail, trend, icon: Icon, tone }) {
     <article className="stat-card">
       <div className="stat-topline">
         <span>{title}</span>
+
         <span className={`stat-icon ${tone}`}>
           <Icon size={18} />
         </span>
       </div>
+
       <div className="stat-value-row">
         <strong>{value}</strong>
-        <span className="stat-trend">
-          <TrendingUp size={13} />
-          {trend}
-        </span>
+
+        {trend && (
+          <span className="stat-trend">
+            <TrendingUp size={13} />
+            {trend}
+          </span>
+        )}
       </div>
+
       <p>{detail}</p>
     </article>
   );
@@ -516,19 +489,23 @@ function TaskRow({ task, onToggle, onDelete }) {
       >
         {task.done ? <Check size={13} /> : <span />}
       </button>
+
       <div className="task-main">
         <strong>{task.title}</strong>
         <span>{task.project}</span>
       </div>
+
       <span className={`priority-pill priority-${task.priority.toLowerCase()}`}>
         {task.priority}
       </span>
+
       <span
         className={`task-due ${task.due === "Yesterday" ? "task-overdue" : ""}`}
       >
         <Clock3 size={13} />
         {task.due}
       </span>
+
       <button
         className="task-more"
         onClick={() => onDelete(task.id)}
@@ -541,21 +518,17 @@ function TaskRow({ task, onToggle, onDelete }) {
   );
 }
 
-function WeeklyChart() {
-  const days = [
-    { day: "Mon", value: 42 },
-    { day: "Tue", value: 68 },
-    { day: "Wed", value: 54 },
-    { day: "Thu", value: 82 },
-    { day: "Fri", value: 62 },
-    { day: "Sat", value: 34 },
-    { day: "Sun", value: 24 },
-  ];
+function WeeklyChart({ dailyActivity = [] }) {
+  const maxMinutes = Math.max(
+    1,
+    ...dailyActivity.map((item) => item.focus_minutes || 0),
+  );
+
   return (
     <div
       className="weekly-chart"
       role="img"
-      aria-label="Weekly productivity chart, Monday to Sunday"
+      aria-label="Daily focus time chart for the last seven days"
     >
       <div className="chart-grid">
         <span />
@@ -563,18 +536,35 @@ function WeeklyChart() {
         <span />
         <span />
       </div>
+
       <div className="chart-bars">
-        {days.map((item) => (
-          <div className="chart-column" key={item.day}>
-            <div className="chart-bar-wrap">
-              <span
-                className={`chart-bar ${item.day === "Thu" ? "chart-bar-highlight" : ""}`}
-                style={{ height: `${item.value}%` }}
-              />
+        {dailyActivity.map((item) => {
+          const minutes = item.focus_minutes || 0;
+
+          const height =
+            minutes > 0 ? Math.max(5, (minutes / maxMinutes) * 100) : 0;
+
+          const day = new Date(`${item.date}T00:00:00`).toLocaleDateString(
+            "en-IN",
+            {
+              weekday: "short",
+            },
+          );
+
+          return (
+            <div className="chart-column" key={item.date}>
+              <div className="chart-bar-wrap">
+                <span
+                  className="chart-bar"
+                  style={{ height: `${height}%` }}
+                  title={`${minutes} focus minutes`}
+                />
+              </div>
+
+              <small>{day}</small>
             </div>
-            <small>{item.day}</small>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -601,22 +591,28 @@ function ProjectCard({
           <div className={`project-avatar ${project.color}`}>
             {project.initials || "P"}
           </div>
+
           <span className="project-category">{project.categoryLabel}</span>
         </div>
+
         <h3>{project.name}</h3>
+
         <p className="project-card-description">
           {project.description || "No description added yet."}
         </p>
+
         <div className="project-progress-label">
           <span>{project.tasksLabel}</span>
           <strong>{project.progress}%</strong>
         </div>
+
         <div className="project-progress">
           <span
             className={project.color}
             style={{ width: `${project.progress}%` }}
           />
         </div>
+
         {project.due_date && (
           <span className="project-card-due">
             <CalendarDays size={13} /> Due{" "}
@@ -627,6 +623,7 @@ function ProjectCard({
           </span>
         )}
       </button>
+
       {(onEdit || onDelete) && (
         <div className="project-card-actions">
           {onEdit && (
@@ -638,6 +635,7 @@ function ProjectCard({
               <Pencil size={14} /> Edit
             </button>
           )}
+
           {onDelete && (
             <button
               type="button"
@@ -692,6 +690,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
               {project ? "Edit project" : "Create a project"}
             </h2>
           </div>
+
           <button
             className="icon-button"
             onClick={onClose}
@@ -701,6 +700,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
             <X size={19} />
           </button>
         </div>
+
         <form onSubmit={submit}>
           <label className="form-field">
             <span>Project name</span>
@@ -713,6 +713,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
               disabled={saving}
             />
           </label>
+
           <label className="form-field">
             <span>Description (optional)</span>
             <textarea
@@ -723,6 +724,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
               disabled={saving}
             />
           </label>
+
           <div className="form-grid">
             <label className="form-field">
               <span>Category</span>
@@ -737,6 +739,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
                 <option value="other">Other</option>
               </select>
             </label>
+
             <label className="form-field">
               <span>Target date (optional)</span>
               <input
@@ -747,11 +750,13 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
               />
             </label>
           </div>
+
           {error && (
             <p className="modal-footnote project-error" role="alert">
               {error}
             </p>
           )}
+
           <div className="modal-actions">
             <button
               type="button"
@@ -761,6 +766,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
             >
               Cancel
             </button>
+
             <button type="submit" className="button-primary" disabled={saving}>
               <Plus size={16} />{" "}
               {saving
@@ -771,6 +777,7 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
             </button>
           </div>
         </form>
+
         <p className="modal-footnote">
           Project details are saved to your FlowSpace account.
         </p>
@@ -795,13 +802,16 @@ function ProjectsPage({
   onDeleteTask,
 }) {
   const [categoryFilter, setCategoryFilter] = useState("all");
+
   const filteredProjects = projects.filter(
     (project) =>
       categoryFilter === "all" || project.category === categoryFilter,
   );
+
   const projectTasks = selectedProject
     ? tasks.filter((task) => task.projectId === selectedProject.id)
     : [];
+
   const availableTasks = tasks.filter(
     (task) => task.projectId !== selectedProject?.id,
   );
@@ -815,20 +825,25 @@ function ProjectsPage({
               <button className="project-back-button" onClick={onBack}>
                 <ArrowLeft size={15} /> All projects
               </button>
+
               <span className="project-detail-category">
                 {selectedProject.categoryLabel}
               </span>
+
               <h1>{selectedProject.name}</h1>
+
               <p>
                 {selectedProject.description ||
                   "No project description has been added."}
               </p>
+
               {error && (
                 <p className="projects-error" role="alert">
                   {error}
                 </p>
               )}
             </div>
+
             <div className="project-detail-actions">
               <button
                 className="button-secondary"
@@ -836,6 +851,7 @@ function ProjectsPage({
               >
                 <Pencil size={15} /> Edit
               </button>
+
               <button
                 className="button-secondary project-delete-button"
                 onClick={() => onDelete(selectedProject)}
@@ -854,6 +870,7 @@ function ProjectsPage({
               icon={ListTodo}
               tone="stat-violet"
             />
+
             <StatCard
               title="Completed"
               value={String(selectedProject.completed_task_count).padStart(
@@ -865,6 +882,7 @@ function ProjectsPage({
               icon={CheckCircle2}
               tone="stat-green"
             />
+
             <StatCard
               title="Progress"
               value={`${selectedProject.progress}%`}
@@ -873,6 +891,7 @@ function ProjectsPage({
               icon={TrendingUp}
               tone="stat-blue"
             />
+
             <StatCard
               title="Target date"
               value={
@@ -898,8 +917,10 @@ function ProjectsPage({
                 <h2>Project tasks</h2>
                 <p>{projectTasks.length} tasks assigned to this project.</p>
               </div>
+
               <label className="project-assign-control">
                 <span>Assign existing task</span>
+
                 <select
                   value=""
                   onChange={(event) => {
@@ -913,6 +934,7 @@ function ProjectsPage({
                       ? "Choose a task..."
                       : "No other tasks available"}
                   </option>
+
                   {availableTasks.map((task) => (
                     <option key={task.id} value={task.id}>
                       {task.title} ({task.project})
@@ -921,6 +943,7 @@ function ProjectsPage({
                 </select>
               </label>
             </div>
+
             <div className="project-task-list">
               {projectTasks.map((task) => (
                 <TaskRow
@@ -930,6 +953,7 @@ function ProjectsPage({
                   onDelete={onDeleteTask}
                 />
               ))}
+
               {!projectTasks.length && (
                 <div className="empty-search">
                   No tasks assigned yet. Choose an existing task above to add it
@@ -947,6 +971,7 @@ function ProjectsPage({
               <h1>Projects</h1>
               <p>Organize your work and track progress across projects.</p>
             </div>
+
             <button className="button-primary" onClick={onCreate}>
               <Plus size={17} /> New project
             </button>
@@ -957,11 +982,13 @@ function ProjectsPage({
               {error}
             </p>
           )}
+
           <div className="projects-toolbar">
             <div>
               <h2>Your projects</h2>
               <p>{projects.length} projects in your workspace</p>
             </div>
+
             <select
               aria-label="Filter projects by category"
               value={categoryFilter}
@@ -996,16 +1023,19 @@ function ProjectsPage({
               <div className="placeholder-icon">
                 <FolderKanban size={25} />
               </div>
+
               <h2>
                 {projects.length
                   ? "No projects in this category"
                   : "Your workspace is ready for a project"}
               </h2>
+
               <p>
                 {projects.length
                   ? "Choose another category filter."
                   : "Create your first project to group related tasks and monitor progress."}
               </p>
+
               {!projects.length && (
                 <button className="button-primary" onClick={onCreate}>
                   <Plus size={16} /> Create your first project
@@ -1056,6 +1086,7 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
             <span className="eyebrow">QUICK CREATE</span>
             <h2 id="add-task-title">Add a new task</h2>
           </div>
+
           <button
             className="icon-button"
             onClick={onClose}
@@ -1065,6 +1096,7 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
             <X size={19} />
           </button>
         </div>
+
         <form onSubmit={submit}>
           <label className="form-field">
             <span>Task name</span>
@@ -1078,6 +1110,7 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
               disabled={saving}
             />
           </label>
+
           <label className="form-field">
             <span>Description (optional)</span>
             <input
@@ -1087,6 +1120,7 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
               disabled={saving}
             />
           </label>
+
           <div className="form-grid">
             <label className="form-field">
               <span>Priority</span>
@@ -1100,6 +1134,7 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
                 <option value="high">High</option>
               </select>
             </label>
+
             <label className="form-field">
               <span>Due date</span>
               <select
@@ -1114,11 +1149,13 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
               </select>
             </label>
           </div>
+
           {error && (
             <p className="modal-footnote" role="alert">
               {error}
             </p>
           )}
+
           <div className="modal-actions">
             <button
               type="button"
@@ -1128,12 +1165,14 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
             >
               Cancel
             </button>
+
             <button type="submit" className="button-primary" disabled={saving}>
               <Plus size={16} />
               {saving ? "Saving..." : "Create task"}
             </button>
           </div>
         </form>
+
         <p className="modal-footnote">
           Tasks are saved to your FlowSpace account.
         </p>
@@ -1180,19 +1219,23 @@ function PlaceholderPage({ active }) {
       CircleHelp,
     ],
   };
+
   const [title, description, Icon] = labels[active] || [
     "My tasks",
     "Plan your day and keep work moving.",
     ListTodo,
   ];
+
   return (
     <div className="placeholder-page">
       <div className="placeholder-icon">
         <Icon size={25} />
       </div>
+
       <span className="eyebrow">COMING UP IN FLOWSPACE</span>
       <h1>{title}</h1>
       <p>{description}</p>
+
       <div className="placeholder-note">
         <Sparkles size={16} />
         This section will be implemented in its development phase. Your
@@ -1214,6 +1257,10 @@ function Dashboard({
   taskError,
   projects,
   projectsLoading,
+  dashboardAnalytics,
+  dashboardDocuments,
+  dashboardDataLoading,
+  dashboardDataError,
   onSelectProject,
 }) {
   const filteredTasks = useMemo(
@@ -1225,8 +1272,139 @@ function Dashboard({
       ),
     [tasks, search],
   );
+
   const activeCount = tasks.filter((task) => !task.done).length;
   const completedCount = tasks.filter((task) => task.done).length;
+
+  const documents = dashboardDocuments || [];
+  const dailyActivity = dashboardAnalytics?.daily_activity || [];
+
+  // =====================================
+  // DOCUMENT STATISTICS
+  // =====================================
+
+  function getDateOnly(value) {
+    if (!value) return null;
+
+    let date;
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const [year, month, day] = value.split("-").map(Number);
+      date = new Date(year, month - 1, day);
+    } else {
+      date = new Date(value);
+    }
+
+    if (Number.isNaN(date.getTime())) return null;
+
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  function getDaysDifference(value) {
+    const date = getDateOnly(value);
+
+    if (!date) return null;
+
+    return Math.round((date.getTime() - today.getTime()) / 86400000);
+  }
+
+  const expiringCount = documents.filter((document) => {
+    const difference = getDaysDifference(document.expiry_date);
+
+    return difference !== null && difference >= 0 && difference <= 30;
+  }).length;
+
+  const expiredCount = documents.filter((document) => {
+    const difference = getDaysDifference(document.expiry_date);
+
+    return difference !== null && difference < 0;
+  }).length;
+
+  // =====================================
+  // WEEKLY PRODUCTIVITY
+  // =====================================
+
+  const weeklyFocusMinutes = dailyActivity.reduce(
+    (total, item) => total + (item.focus_minutes || 0),
+    0,
+  );
+
+  function formatFocusTime(minutes) {
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+
+    if (hours === 0) return `${remainingMinutes}m`;
+
+    return remainingMinutes > 0
+      ? `${hours}h ${remainingMinutes}m`
+      : `${hours}h`;
+  }
+
+  // =====================================
+  // UPCOMING DEADLINES
+  // =====================================
+
+  const upcomingDeadlines = [
+    ...tasks
+      .filter((task) => !task.done && task.dueDate)
+      .map((task) => ({
+        title: task.title,
+        date: task.dueDate,
+        type: "Task deadline",
+        icon: Clock3,
+        color: "violet",
+      })),
+
+    ...projects
+      .filter((project) => project.due_date)
+      .map((project) => ({
+        title: project.name,
+        date: project.due_date,
+        type: "Project deadline",
+        icon: CalendarDays,
+        color: "blue",
+      })),
+
+    ...documents
+      .filter((document) => document.expiry_date)
+      .map((document) => ({
+        title: document.title,
+        date: document.expiry_date,
+        type: "Document expiry",
+        icon: FileClock,
+        color: "rose",
+      })),
+  ]
+    .map((item) => ({
+      ...item,
+      dateObject: getDateOnly(item.date),
+      daysRemaining: getDaysDifference(item.date),
+    }))
+    .filter(
+      (item) =>
+        item.dateObject !== null &&
+        item.daysRemaining !== null &&
+        item.daysRemaining >= 0,
+    )
+    .sort(
+      (first, second) =>
+        first.dateObject.getTime() - second.dateObject.getTime(),
+    )
+    .slice(0, 3);
+
+  function formatDeadlineDate(daysRemaining) {
+    if (daysRemaining === 0) return "Today";
+    if (daysRemaining === 1) return "Tomorrow";
+
+    return `In ${daysRemaining} days`;
+  }
+
+  // =====================================
+  // DASHBOARD UI
+  // =====================================
 
   return (
     <>
@@ -1236,65 +1414,82 @@ function Dashboard({
             <CalendarDays size={14} />
             {formatToday()}
           </div>
+
           <h1>
             {getGreeting()} <span className="wave">✦</span>
           </h1>
+
           <p>Here’s what’s happening across your workspace today.</p>
         </div>
-        <button className="button-primary add-task-button" onClick={onAddTask}>
+
+        <button
+          className="button-primary add-task-button"
+          onClick={onAddTask}
+        >
           <Plus size={17} />
           New task
         </button>
       </div>
 
-      <div className="demo-notice">
-        <Sparkles size={15} />
-        <span>
-          Your tasks and projects are synced with your account. Documents and
-          productivity insights are still preview data while those modules are
-          being built.
-        </span>
-      </div>
+      {dashboardDataError && (
+        <p className="demo-footnote" role="alert">
+          Some dashboard information could not be loaded:{" "}
+          {dashboardDataError}
+        </p>
+      )}
+
       {taskError && (
         <p className="demo-footnote" role="alert">
           {taskError}
         </p>
       )}
 
+      {/* WORKSPACE STATISTICS */}
+
       <section className="stats-grid" aria-label="Workspace summary">
         <StatCard
           title="Active tasks"
           value={String(activeCount).padStart(2, "0")}
           detail="Tasks still in progress"
-          trend="12%"
           icon={ListTodo}
           tone="stat-violet"
         />
+
         <StatCard
           title="Completed"
           value={String(completedCount).padStart(2, "0")}
           detail="Across your workspace"
-          trend="8%"
           icon={CheckCircle2}
           tone="stat-green"
         />
+
         <StatCard
-          title="Active projects"
+          title="Projects"
           value={String(projects.length).padStart(2, "0")}
           detail="In your workspace"
           trend="Live"
           icon={FolderKanban}
           tone="stat-blue"
         />
+
         <StatCard
           title="Documents"
-          value="12"
-          detail="3 renewals coming up"
-          trend="View"
+          value={
+            dashboardDataLoading && documents.length === 0
+              ? "—"
+              : String(documents.length).padStart(2, "0")
+          }
+          detail={
+            dashboardDataLoading && documents.length === 0
+              ? "Loading documents..."
+              : `${expiringCount} expiring soon · ${expiredCount} expired`
+          }
           icon={Files}
           tone="stat-amber"
         />
       </section>
+
+      {/* TASKS AND PRODUCTIVITY */}
 
       <section className="dashboard-main-grid">
         <article className="panel tasks-panel">
@@ -1302,36 +1497,40 @@ function Dashboard({
             <div>
               <div className="panel-title-row">
                 <h2>My tasks</h2>
+
                 <span className="count-badge">
                   {filteredTasks.filter((task) => !task.done).length}
                 </span>
               </div>
+
               <p>Keep your day moving forward.</p>
             </div>
+
             <button className="text-button" onClick={onShowAllTasks}>
               View all <ArrowUpRight size={15} />
             </button>
           </div>
+
           <div className="task-filters">
             <span className="filter-active">All tasks</span>
             <span>Today</span>
             <span>Upcoming</span>
           </div>
+
           <div className="task-list">
             {taskLoading ? (
               <div className="empty-search">Loading your tasks...</div>
             ) : (
-              filteredTasks
-                .slice(0, 4)
-                .map((task) => (
-                  <TaskRow
-                    task={task}
-                    key={task.id}
-                    onToggle={onToggleTask}
-                    onDelete={onDeleteTask}
-                  />
-                ))
+              filteredTasks.slice(0, 4).map((task) => (
+                <TaskRow
+                  task={task}
+                  key={task.id}
+                  onToggle={onToggleTask}
+                  onDelete={onDeleteTask}
+                />
+              ))
             )}
+
             {!taskLoading && filteredTasks.length === 0 && (
               <div className="empty-search">
                 {search
@@ -1340,6 +1539,7 @@ function Dashboard({
               </div>
             )}
           </div>
+
           <button className="add-inline-button" onClick={onAddTask}>
             <Plus size={15} />
             Add a task
@@ -1350,32 +1550,54 @@ function Dashboard({
           <div className="panel-heading">
             <div>
               <h2>Productivity</h2>
-              <p>Your activity this week.</p>
+              <p>Your focus activity over the last seven days.</p>
             </div>
-            <button className="period-select">
-              This week <ChevronDown size={14} />
-            </button>
+
+            <span className="period-select">Last 7 days</span>
           </div>
+
           <div className="productivity-summary">
             <strong>
-              18<span>h</span> 40<span>m</span>
+              {dashboardDataLoading && !dashboardAnalytics
+                ? "—"
+                : formatFocusTime(weeklyFocusMinutes)}
             </strong>
-            <span className="positive-change">
-              <TrendingUp size={13} /> 14.6%
-            </span>
+
+            <span className="positive-change">Focus time</span>
           </div>
-          <p className="chart-subtitle">Focus time logged</p>
-          <WeeklyChart />
+
+          <p className="chart-subtitle">Completed focus time</p>
+
+          {dashboardDataLoading && !dashboardAnalytics ? (
+            <div className="empty-search">
+              Loading productivity data...
+            </div>
+          ) : dashboardAnalytics ? (
+            dailyActivity.length > 0 ? (
+              <WeeklyChart dailyActivity={dailyActivity} />
+            ) : (
+              <div className="empty-search">
+                No productivity activity available.
+              </div>
+            )
+          ) : (
+            <div className="empty-search">
+              Productivity data unavailable.
+            </div>
+          )}
+
           <div className="chart-footer">
             <span>
-              <i className="legend-dot" /> Focus hours
+              <i className="legend-dot" />
+              Focus minutes
             </span>
-            <span>
-              Compared to last week <strong>+2h 20m</strong>
-            </span>
+
+            <span>Based on completed focus sessions</span>
           </div>
         </article>
       </section>
+
+      {/* PROJECTS AND UPCOMING DEADLINES */}
 
       <section className="dashboard-bottom-grid">
         <article className="panel projects-panel">
@@ -1384,6 +1606,7 @@ function Dashboard({
               <h2>Recent projects</h2>
               <p>A quick look at what you're working on.</p>
             </div>
+
             <button
               className="text-button"
               onClick={() => onNavigate("projects")}
@@ -1391,6 +1614,7 @@ function Dashboard({
               All projects <ArrowUpRight size={15} />
             </button>
           </div>
+
           <div className="project-grid">
             {projectsLoading ? (
               <div className="empty-search">Loading projects...</div>
@@ -1406,6 +1630,7 @@ function Dashboard({
                 />
               ))
             )}
+
             {!projectsLoading && projects.length === 0 && (
               <div className="empty-search">
                 No projects yet. Create your first project.
@@ -1413,36 +1638,53 @@ function Dashboard({
             )}
           </div>
         </article>
+
         <article className="panel deadlines-panel">
           <div className="panel-heading">
             <div>
               <h2>Upcoming deadlines</h2>
               <p>Stay ahead of important dates.</p>
             </div>
-            <button
-              className="icon-button subtle-button"
-              aria-label="More deadline options"
-            >
-              <MoreHorizontal size={18} />
-            </button>
+
+            <CalendarDays size={18} className="muted-icon" />
           </div>
+
           <div className="deadline-list">
-            {deadlines.map((deadline) => {
-              const Icon = deadline.icon;
-              return (
-                <div className="deadline-row" key={deadline.title}>
-                  <div className={`deadline-icon ${deadline.color}`}>
-                    <Icon size={17} />
+            {dashboardDataLoading && upcomingDeadlines.length === 0 ? (
+              <div className="empty-search">
+                Loading upcoming deadlines...
+              </div>
+            ) : upcomingDeadlines.length > 0 ? (
+              upcomingDeadlines.map((deadline, index) => {
+                const Icon = deadline.icon;
+
+                return (
+                  <div
+                    className="deadline-row"
+                    key={`${deadline.type}-${index}`}
+                  >
+                    <div className={`deadline-icon ${deadline.color}`}>
+                      <Icon size={17} />
+                    </div>
+
+                    <div className="deadline-copy">
+                      <strong>{deadline.title}</strong>
+                      <span>{deadline.type}</span>
+                    </div>
+
+                    <time>
+                      {formatDeadlineDate(deadline.daysRemaining)}
+                    </time>
                   </div>
-                  <div className="deadline-copy">
-                    <strong>{deadline.title}</strong>
-                    <span>{deadline.type}</span>
-                  </div>
-                  <time>{deadline.date}</time>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              <div className="empty-search">
+                No upcoming deadlines. You're all caught up!
+              </div>
+            )}
           </div>
+
           <button
             className="deadline-footer"
             onClick={() => onNavigate("calendar")}
@@ -1451,9 +1693,10 @@ function Dashboard({
           </button>
         </article>
       </section>
+
       <div className="dashboard-footer">
         <span>FlowSpace workspace overview</span>
-        <span>Tasks · Synced with your account</span>
+        <span>Data synced with your account</span>
       </div>
     </>
   );
@@ -1482,16 +1725,19 @@ function TasksPage({
           <h1>My tasks</h1>
           <p>All your to-dos, gathered in one place.</p>
         </div>
+
         <button className="button-primary" onClick={onAddTask}>
           <Plus size={17} />
           New task
         </button>
       </div>
+
       {taskError && (
         <p className="demo-footnote" role="alert">
           {taskError}
         </p>
       )}
+
       <div className="panel full-task-panel">
         <div className="panel-heading">
           <div>
@@ -1499,6 +1745,7 @@ function TasksPage({
             <p>{filteredTasks.length} tasks</p>
           </div>
         </div>
+
         {taskLoading ? (
           <div className="empty-search">Loading your tasks...</div>
         ) : (
@@ -1511,12 +1758,14 @@ function TasksPage({
             />
           ))
         )}
+
         {!taskLoading && filteredTasks.length === 0 && (
           <div className="empty-search">
             {search ? "No tasks found." : "You haven't created any tasks yet."}
           </div>
         )}
       </div>
+
       <p className="demo-footnote">
         Your task changes are saved to your FlowSpace account.
       </p>
@@ -1535,7 +1784,6 @@ export default function App() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
-  const [apiStatus, setApiStatus] = useState("checking");
   const [authStatus, setAuthStatus] = useState("loading");
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(false);
@@ -1550,6 +1798,10 @@ export default function App() {
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState(null);
+  const [dashboardDocuments, setDashboardDocuments] = useState([]);
+  const [dashboardAnalytics, setDashboardAnalytics] = useState(null);
+  const [dashboardDataLoading, setDashboardDataLoading] = useState(false);
+  const [dashboardDataError, setDashboardDataError] = useState("");
 
   async function loadNotifications() {
     setNotificationLoading(true);
@@ -1628,26 +1880,6 @@ export default function App() {
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function checkBackend() {
-      try {
-        const response = await fetch(`${API_BASE_URL}/health/`, {
-          signal: controller.signal,
-        });
-        const data = await response.json();
-        setApiStatus(
-          response.ok && data.status === "ok" ? "connected" : "error",
-        );
-      } catch (error) {
-        if (error.name !== "AbortError") setApiStatus("error");
-      }
-    }
-
-    checkBackend();
-    return () => controller.abort();
-  }, []);
-  useEffect(() => {
     let mounted = true;
 
     async function initializeAuth() {
@@ -1712,6 +1944,7 @@ export default function App() {
 
       try {
         const response = await taskApi.getTasks();
+
         const taskList = Array.isArray(response)
           ? response
           : response.results || [];
@@ -1727,6 +1960,7 @@ export default function App() {
     }
 
     loadTasks();
+
     return () => {
       cancelled = true;
     };
@@ -1743,6 +1977,7 @@ export default function App() {
 
       try {
         const response = await projectApi.getProjects();
+
         const projectList = Array.isArray(response)
           ? response
           : response.results || [];
@@ -1750,6 +1985,7 @@ export default function App() {
         if (!cancelled) {
           const mappedProjects = projectList.map(mapProjectFromApi);
           setProjects(mappedProjects);
+
           setSelectedProjectId((current) =>
             current && mappedProjects.some((project) => project.id === current)
               ? current
@@ -1764,18 +2000,83 @@ export default function App() {
     }
 
     loadProjects();
+
     return () => {
       cancelled = true;
     };
   }, [authStatus]);
 
+  useEffect(() => {
+    if (authStatus !== "authenticated" || active !== "overview") {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function loadDashboardData() {
+      setDashboardDataLoading(true);
+      setDashboardDataError("");
+
+      try {
+        const [analyticsResult, documentsResult] = await Promise.allSettled([
+          analyticsApi.getOverview(7),
+          documentApi.getDocuments(),
+        ]);
+
+        if (cancelled) return;
+
+        const errors = [];
+
+        if (analyticsResult.status === "fulfilled") {
+          setDashboardAnalytics(analyticsResult.value);
+        } else {
+          errors.push(
+            analyticsResult.reason?.message ||
+              "Unable to load productivity data.",
+          );
+        }
+
+        if (documentsResult.status === "fulfilled") {
+          const response = documentsResult.value;
+
+          const documentList = Array.isArray(response)
+            ? response
+            : response.results || [];
+
+          setDashboardDocuments(documentList);
+        } else {
+          errors.push(
+            documentsResult.reason?.message ||
+              "Unable to load documents.",
+          );
+        }
+
+        setDashboardDataError(errors.join(" "));
+      } finally {
+        if (!cancelled) {
+          setDashboardDataLoading(false);
+        }
+      }
+    }
+
+    loadDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus, active]);
+
   async function refreshProjects() {
     const response = await projectApi.getProjects();
+
     const projectList = Array.isArray(response)
       ? response
       : response.results || [];
+
     const mappedProjects = projectList.map(mapProjectFromApi);
+
     setProjects(mappedProjects);
+
     return mappedProjects;
   }
 
@@ -1787,14 +2088,17 @@ export default function App() {
 
     try {
       setTaskError("");
+
       const updatedTask = await taskApi.updateTask(taskId, {
         status: nextStatus,
       });
+
       setTasks((current) =>
         current.map((task) =>
           task.id === taskId ? mapTaskFromApi(updatedTask) : task,
         ),
       );
+
       if (selectedTask.projectId) await refreshProjects();
     } catch (error) {
       setTaskError(error.message);
@@ -1816,6 +2120,7 @@ export default function App() {
 
       setTasks((current) => [mapTaskFromApi(createdTask), ...current]);
       setModalOpen(false);
+
       return true;
     } catch (error) {
       setTaskError(error.message);
@@ -1828,12 +2133,16 @@ export default function App() {
   async function deleteTask(taskId) {
     const selectedTask = tasks.find((task) => task.id === taskId);
     if (!selectedTask) return;
+
     if (!window.confirm(`Delete “${selectedTask.title}”?`)) return;
 
     try {
       setTaskError("");
+
       await taskApi.deleteTask(taskId);
+
       setTasks((current) => current.filter((task) => task.id !== taskId));
+
       if (selectedTask.projectId) await refreshProjects();
     } catch (error) {
       setTaskError(error.message);
@@ -1850,19 +2159,24 @@ export default function App() {
         : await projectApi.createProject(projectData);
 
       const mappedProject = mapProjectFromApi(savedProject);
+
       setProjects((current) => {
         const exists = current.some(
           (project) => project.id === mappedProject.id,
         );
+
         return exists
           ? current.map((project) =>
               project.id === mappedProject.id ? mappedProject : project,
             )
           : [mappedProject, ...current];
       });
+
       if (!editingProject) setSelectedProjectId(mappedProject.id);
+
       setProjectModalOpen(false);
       setEditingProject(null);
+
       return true;
     } catch (error) {
       setProjectError(error.message);
@@ -1877,20 +2191,27 @@ export default function App() {
       !window.confirm(
         `Delete project “${project.name}”? Its tasks will remain in your account but become unassigned.`,
       )
-    )
+    ) {
       return;
+    }
 
     try {
       setProjectError("");
+
       await projectApi.deleteProject(project.id);
+
       setProjects((current) =>
         current.filter((item) => item.id !== project.id),
       );
+
       setSelectedProjectId(null);
+
       const response = await taskApi.getTasks();
+
       const taskList = Array.isArray(response)
         ? response
         : response.results || [];
+
       setTasks(taskList.map(mapTaskFromApi));
     } catch (error) {
       setProjectError(error.message);
@@ -1900,14 +2221,17 @@ export default function App() {
   async function assignTaskToProject(taskId, projectId) {
     try {
       setProjectError("");
+
       const updatedTask = await taskApi.updateTask(taskId, {
         project: projectId,
       });
+
       setTasks((current) =>
         current.map((task) =>
           task.id === taskId ? mapTaskFromApi(updatedTask) : task,
         ),
       );
+
       await refreshProjects();
     } catch (error) {
       setProjectError(error.message);
@@ -1984,11 +2308,19 @@ export default function App() {
       setAuthStatus("unauthenticated");
       setActive("overview");
       setSearch("");
+
       setTasks([]);
       setTaskError("");
+
       setProjects([]);
       setSelectedProjectId(null);
       setProjectError("");
+
+      // Clear dashboard data from the previous account.
+      setDashboardDocuments([]);
+      setDashboardAnalytics(null);
+      setDashboardDataError("");
+      setDashboardDataLoading(false);
     }
   }
 
@@ -2044,7 +2376,6 @@ export default function App() {
           onMenu={() => setMobileOpen(true)}
           onNotifications={toggleNotifications}
           notificationsOpen={notificationsOpen}
-          apiStatus={apiStatus}
           activeLabel={activeLabel}
           user={currentUser}
           notifications={notifications}
@@ -2070,6 +2401,10 @@ export default function App() {
               taskError={taskError}
               projects={projects}
               projectsLoading={projectLoading}
+              dashboardAnalytics={dashboardAnalytics}
+              dashboardDocuments={dashboardDocuments}
+              dashboardDataLoading={dashboardDataLoading}
+              dashboardDataError={dashboardDataError}
               onSelectProject={setSelectedProjectId}
             />
           ) : active === "tasks" ? (
@@ -2109,7 +2444,7 @@ export default function App() {
             <FocusPage />
           ) : active === "goals" ? (
             <GoalsPage />
-                    ) : active === "analytics" ? (
+          ) : active === "analytics" ? (
             <AnalyticsPage />
           ) : active === "settings" ? (
             <SettingsPage
