@@ -38,6 +38,7 @@ import AuthPage from "./components/AuthPage";
 import DocumentsPage from "./components/DocumentsPage";
 import CalendarPage from "./components/CalendarPage";
 import FocusPage from "./components/FocusPage";
+import GoalsPage from "./components/GoalsPage";
 import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
@@ -72,7 +73,11 @@ function formatTaskDueDate(dueDate) {
 
   const today = new Date();
   const dueDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayDay = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
   const dayDifference = Math.round((dueDay - todayDay) / 86400000);
 
   if (dayDifference === 0) return "Today";
@@ -86,12 +91,13 @@ function formatTaskDueDate(dueDate) {
 }
 
 function toApiDueDate(dueOption) {
-  const daysToAdd = {
-    Today: 0,
-    Tomorrow: 1,
-    "In 3 days": 3,
-    "Next week": 7,
-  }[dueOption] ?? 1;
+  const daysToAdd =
+    {
+      Today: 0,
+      Tomorrow: 1,
+      "In 3 days": 3,
+      "Next week": 7,
+    }[dueOption] ?? 1;
 
   const date = new Date();
   date.setDate(date.getDate() + daysToAdd);
@@ -138,7 +144,6 @@ function mapProjectFromApi(apiProject) {
     tasksLabel: `${apiProject.completed_task_count} of ${apiProject.task_count} tasks`,
   };
 }
-
 
 const deadlines = [
   {
@@ -385,7 +390,7 @@ function Topbar({
           )}
         </div>
         <div className="topbar-avatar">
-          {(user?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
+          {(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}
         </div>
       </div>
     </header>
@@ -487,9 +492,17 @@ function WeeklyChart() {
   );
 }
 
-function ProjectCard({ project, onSelect, onEdit, onDelete, selected = false }) {
+function ProjectCard({
+  project,
+  onSelect,
+  onEdit,
+  onDelete,
+  selected = false,
+}) {
   return (
-    <article className={`project-card project-card-live ${selected ? "project-card-selected" : ""}`}>
+    <article
+      className={`project-card project-card-live ${selected ? "project-card-selected" : ""}`}
+    >
       <button
         type="button"
         className="project-card-open"
@@ -511,23 +524,38 @@ function ProjectCard({ project, onSelect, onEdit, onDelete, selected = false }) 
           <strong>{project.progress}%</strong>
         </div>
         <div className="project-progress">
-          <span className={project.color} style={{ width: `${project.progress}%` }} />
+          <span
+            className={project.color}
+            style={{ width: `${project.progress}%` }}
+          />
         </div>
         {project.due_date && (
           <span className="project-card-due">
-            <CalendarDays size={13} /> Due {new Date(`${project.due_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+            <CalendarDays size={13} /> Due{" "}
+            {new Date(`${project.due_date}T00:00:00`).toLocaleDateString(
+              "en-IN",
+              { day: "numeric", month: "short", year: "numeric" },
+            )}
           </span>
         )}
       </button>
       {(onEdit || onDelete) && (
         <div className="project-card-actions">
           {onEdit && (
-            <button type="button" className="project-action-button" onClick={() => onEdit(project)}>
+            <button
+              type="button"
+              className="project-action-button"
+              onClick={() => onEdit(project)}
+            >
               <Pencil size={14} /> Edit
             </button>
           )}
           {onDelete && (
-            <button type="button" className="project-action-button project-action-danger" onClick={() => onDelete(project)}>
+            <button
+              type="button"
+              className="project-action-button project-action-danger"
+              onClick={() => onDelete(project)}
+            >
               <Trash2 size={14} /> Delete
             </button>
           )}
@@ -563,29 +591,58 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
         if (event.target === event.currentTarget && !saving) onClose();
       }}
     >
-      <section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+      <section
+        className="task-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-modal-title"
+      >
         <div className="modal-heading">
           <div>
             <span className="eyebrow">PROJECT WORKSPACE</span>
-            <h2 id="project-modal-title">{project ? "Edit project" : "Create a project"}</h2>
+            <h2 id="project-modal-title">
+              {project ? "Edit project" : "Create a project"}
+            </h2>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close dialog" disabled={saving}>
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close dialog"
+            disabled={saving}
+          >
             <X size={19} />
           </button>
         </div>
         <form onSubmit={submit}>
           <label className="form-field">
             <span>Project name</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Website redesign" maxLength={120} required disabled={saving} />
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Website redesign"
+              maxLength={120}
+              required
+              disabled={saving}
+            />
           </label>
           <label className="form-field">
             <span>Description (optional)</span>
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What is this project about?" rows={3} disabled={saving} />
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="What is this project about?"
+              rows={3}
+              disabled={saving}
+            />
           </label>
           <div className="form-grid">
             <label className="form-field">
               <span>Category</span>
-              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={saving}>
+              <select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                disabled={saving}
+              >
                 <option value="work">Work</option>
                 <option value="personal">Personal</option>
                 <option value="growth">Growth</option>
@@ -594,18 +651,41 @@ function ProjectModal({ project, onClose, onSave, saving, error }) {
             </label>
             <label className="form-field">
               <span>Target date (optional)</span>
-              <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={saving} />
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(event) => setDueDate(event.target.value)}
+                disabled={saving}
+              />
             </label>
           </div>
-          {error && <p className="modal-footnote project-error" role="alert">{error}</p>}
+          {error && (
+            <p className="modal-footnote project-error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="modal-actions">
-            <button type="button" className="button-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={onClose}
+              disabled={saving}
+            >
+              Cancel
+            </button>
             <button type="submit" className="button-primary" disabled={saving}>
-              <Plus size={16} /> {saving ? "Saving..." : project ? "Save changes" : "Create project"}
+              <Plus size={16} />{" "}
+              {saving
+                ? "Saving..."
+                : project
+                  ? "Save changes"
+                  : "Create project"}
             </button>
           </div>
         </form>
-        <p className="modal-footnote">Project details are saved to your FlowSpace account.</p>
+        <p className="modal-footnote">
+          Project details are saved to your FlowSpace account.
+        </p>
       </section>
     </div>
   );
@@ -627,13 +707,16 @@ function ProjectsPage({
   onDeleteTask,
 }) {
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const filteredProjects = projects.filter((project) =>
-    categoryFilter === "all" || project.category === categoryFilter,
+  const filteredProjects = projects.filter(
+    (project) =>
+      categoryFilter === "all" || project.category === categoryFilter,
   );
   const projectTasks = selectedProject
     ? tasks.filter((task) => task.projectId === selectedProject.id)
     : [];
-  const availableTasks = tasks.filter((task) => task.projectId !== selectedProject?.id);
+  const availableTasks = tasks.filter(
+    (task) => task.projectId !== selectedProject?.id,
+  );
 
   return (
     <div className="projects-page">
@@ -644,26 +727,81 @@ function ProjectsPage({
               <button className="project-back-button" onClick={onBack}>
                 <ArrowLeft size={15} /> All projects
               </button>
-              <span className="project-detail-category">{selectedProject.categoryLabel}</span>
+              <span className="project-detail-category">
+                {selectedProject.categoryLabel}
+              </span>
               <h1>{selectedProject.name}</h1>
-              <p>{selectedProject.description || "No project description has been added."}</p>
-              {error && <p className="projects-error" role="alert">{error}</p>}
+              <p>
+                {selectedProject.description ||
+                  "No project description has been added."}
+              </p>
+              {error && (
+                <p className="projects-error" role="alert">
+                  {error}
+                </p>
+              )}
             </div>
             <div className="project-detail-actions">
-              <button className="button-secondary" onClick={() => onEdit(selectedProject)}>
+              <button
+                className="button-secondary"
+                onClick={() => onEdit(selectedProject)}
+              >
                 <Pencil size={15} /> Edit
               </button>
-              <button className="button-secondary project-delete-button" onClick={() => onDelete(selectedProject)}>
+              <button
+                className="button-secondary project-delete-button"
+                onClick={() => onDelete(selectedProject)}
+              >
                 <Trash2 size={15} /> Delete
               </button>
             </div>
           </div>
 
           <section className="stats-grid project-detail-stats">
-            <StatCard title="Total tasks" value={String(selectedProject.task_count).padStart(2, "0")} detail="Assigned to this project" trend="Tasks" icon={ListTodo} tone="stat-violet" />
-            <StatCard title="Completed" value={String(selectedProject.completed_task_count).padStart(2, "0")} detail="Successfully finished" trend="Done" icon={CheckCircle2} tone="stat-green" />
-            <StatCard title="Progress" value={`${selectedProject.progress}%`} detail="Based on completed tasks" trend="Live" icon={TrendingUp} tone="stat-blue" />
-            <StatCard title="Target date" value={selectedProject.due_date ? new Date(`${selectedProject.due_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"} detail="Project deadline" trend="Date" icon={CalendarDays} tone="stat-amber" />
+            <StatCard
+              title="Total tasks"
+              value={String(selectedProject.task_count).padStart(2, "0")}
+              detail="Assigned to this project"
+              trend="Tasks"
+              icon={ListTodo}
+              tone="stat-violet"
+            />
+            <StatCard
+              title="Completed"
+              value={String(selectedProject.completed_task_count).padStart(
+                2,
+                "0",
+              )}
+              detail="Successfully finished"
+              trend="Done"
+              icon={CheckCircle2}
+              tone="stat-green"
+            />
+            <StatCard
+              title="Progress"
+              value={`${selectedProject.progress}%`}
+              detail="Based on completed tasks"
+              trend="Live"
+              icon={TrendingUp}
+              tone="stat-blue"
+            />
+            <StatCard
+              title="Target date"
+              value={
+                selectedProject.due_date
+                  ? new Date(
+                      `${selectedProject.due_date}T00:00:00`,
+                    ).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })
+                  : "—"
+              }
+              detail="Project deadline"
+              trend="Date"
+              icon={CalendarDays}
+              tone="stat-amber"
+            />
           </section>
 
           <article className="panel project-task-panel">
@@ -682,19 +820,33 @@ function ProjectsPage({
                   }}
                   disabled={availableTasks.length === 0}
                 >
-                  <option value="">{availableTasks.length ? "Choose a task..." : "No other tasks available"}</option>
+                  <option value="">
+                    {availableTasks.length
+                      ? "Choose a task..."
+                      : "No other tasks available"}
+                  </option>
                   {availableTasks.map((task) => (
-                    <option key={task.id} value={task.id}>{task.title} ({task.project})</option>
+                    <option key={task.id} value={task.id}>
+                      {task.title} ({task.project})
+                    </option>
                   ))}
                 </select>
               </label>
             </div>
             <div className="project-task-list">
               {projectTasks.map((task) => (
-                <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={onToggleTask}
+                  onDelete={onDeleteTask}
+                />
               ))}
               {!projectTasks.length && (
-                <div className="empty-search">No tasks assigned yet. Choose an existing task above to add it to this project.</div>
+                <div className="empty-search">
+                  No tasks assigned yet. Choose an existing task above to add it
+                  to this project.
+                </div>
               )}
             </div>
           </article>
@@ -712,13 +864,21 @@ function ProjectsPage({
             </button>
           </div>
 
-          {error && <p className="projects-error" role="alert">{error}</p>}
+          {error && (
+            <p className="projects-error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="projects-toolbar">
             <div>
               <h2>Your projects</h2>
               <p>{projects.length} projects in your workspace</p>
             </div>
-            <select aria-label="Filter projects by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <select
+              aria-label="Filter projects by category"
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+            >
               <option value="all">All categories</option>
               <option value="work">Work</option>
               <option value="personal">Personal</option>
@@ -728,7 +888,9 @@ function ProjectsPage({
           </div>
 
           {loading ? (
-            <div className="panel projects-empty-state">Loading your projects...</div>
+            <div className="panel projects-empty-state">
+              Loading your projects...
+            </div>
           ) : filteredProjects.length ? (
             <div className="project-grid projects-live-grid">
               {filteredProjects.map((project) => (
@@ -743,10 +905,24 @@ function ProjectsPage({
             </div>
           ) : (
             <div className="panel projects-empty-state">
-              <div className="placeholder-icon"><FolderKanban size={25} /></div>
-              <h2>{projects.length ? "No projects in this category" : "Your workspace is ready for a project"}</h2>
-              <p>{projects.length ? "Choose another category filter." : "Create your first project to group related tasks and monitor progress."}</p>
-              {!projects.length && <button className="button-primary" onClick={onCreate}><Plus size={16} /> Create your first project</button>}
+              <div className="placeholder-icon">
+                <FolderKanban size={25} />
+              </div>
+              <h2>
+                {projects.length
+                  ? "No projects in this category"
+                  : "Your workspace is ready for a project"}
+              </h2>
+              <p>
+                {projects.length
+                  ? "Choose another category filter."
+                  : "Create your first project to group related tasks and monitor progress."}
+              </p>
+              {!projects.length && (
+                <button className="button-primary" onClick={onCreate}>
+                  <Plus size={16} /> Create your first project
+                </button>
+              )}
             </div>
           )}
         </>
@@ -850,7 +1026,11 @@ function AddTaskModal({ onClose, onAdd, saving, error }) {
               </select>
             </label>
           </div>
-          {error && <p className="modal-footnote" role="alert">{error}</p>}
+          {error && (
+            <p className="modal-footnote" role="alert">
+              {error}
+            </p>
+          )}
           <div className="modal-actions">
             <button
               type="button"
@@ -982,11 +1162,16 @@ function Dashboard({
       <div className="demo-notice">
         <Sparkles size={15} />
         <span>
-          Your tasks and projects are synced with your account. Documents and productivity
-          insights are still preview data while those modules are being built.
+          Your tasks and projects are synced with your account. Documents and
+          productivity insights are still preview data while those modules are
+          being built.
         </span>
       </div>
-      {taskError && <p className="demo-footnote" role="alert">{taskError}</p>}
+      {taskError && (
+        <p className="demo-footnote" role="alert">
+          {taskError}
+        </p>
+      )}
 
       <section className="stats-grid" aria-label="Workspace summary">
         <StatCard
@@ -1048,18 +1233,22 @@ function Dashboard({
             {taskLoading ? (
               <div className="empty-search">Loading your tasks...</div>
             ) : (
-              filteredTasks.slice(0, 4).map((task) => (
-                <TaskRow
-                  task={task}
-                  key={task.id}
-                  onToggle={onToggleTask}
-                  onDelete={onDeleteTask}
-                />
-              ))
+              filteredTasks
+                .slice(0, 4)
+                .map((task) => (
+                  <TaskRow
+                    task={task}
+                    key={task.id}
+                    onToggle={onToggleTask}
+                    onDelete={onDeleteTask}
+                  />
+                ))
             )}
             {!taskLoading && filteredTasks.length === 0 && (
               <div className="empty-search">
-                {search ? `No tasks match “${search}”.` : "No tasks yet. Create your first task."}
+                {search
+                  ? `No tasks match “${search}”.`
+                  : "No tasks yet. Create your first task."}
               </div>
             )}
           </div>
@@ -1117,15 +1306,22 @@ function Dashboard({
           <div className="project-grid">
             {projectsLoading ? (
               <div className="empty-search">Loading projects...</div>
-            ) : projects.slice(0, 3).map((project) => (
-              <ProjectCard
-                project={project}
-                key={project.id}
-                onSelect={(projectId) => { onSelectProject(projectId); onNavigate("projects"); }}
-              />
-            ))}
+            ) : (
+              projects.slice(0, 3).map((project) => (
+                <ProjectCard
+                  project={project}
+                  key={project.id}
+                  onSelect={(projectId) => {
+                    onSelectProject(projectId);
+                    onNavigate("projects");
+                  }}
+                />
+              ))
+            )}
             {!projectsLoading && projects.length === 0 && (
-              <div className="empty-search">No projects yet. Create your first project.</div>
+              <div className="empty-search">
+                No projects yet. Create your first project.
+              </div>
             )}
           </div>
         </article>
@@ -1203,7 +1399,11 @@ function TasksPage({
           New task
         </button>
       </div>
-      {taskError && <p className="demo-footnote" role="alert">{taskError}</p>}
+      {taskError && (
+        <p className="demo-footnote" role="alert">
+          {taskError}
+        </p>
+      )}
       <div className="panel full-task-panel">
         <div className="panel-heading">
           <div>
@@ -1244,20 +1444,20 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState("checking");
-  const [authStatus, setAuthStatus] = useState('loading')
-  const [currentUser, setCurrentUser] = useState(null)
-  const [authLoading, setAuthLoading] = useState(false)
-  const [authError, setAuthError] = useState('')
-  const [taskLoading, setTaskLoading] = useState(false)
-  const [taskSaving, setTaskSaving] = useState(false)
-  const [taskError, setTaskError] = useState('')
-  const [projects, setProjects] = useState([])
-  const [projectLoading, setProjectLoading] = useState(false)
-  const [projectSaving, setProjectSaving] = useState(false)
-  const [projectError, setProjectError] = useState('')
-  const [projectModalOpen, setProjectModalOpen] = useState(false)
-  const [editingProject, setEditingProject] = useState(null)
-  const [selectedProjectId, setSelectedProjectId] = useState(null)
+  const [authStatus, setAuthStatus] = useState("loading");
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskError, setTaskError] = useState("");
+  const [projects, setProjects] = useState([]);
+  const [projectLoading, setProjectLoading] = useState(false);
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [projectError, setProjectError] = useState("");
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [selectedProjectId, setSelectedProjectId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1280,27 +1480,27 @@ export default function App() {
     return () => controller.abort();
   }, []);
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
 
     async function initializeAuth() {
-      const session = await restoreSession()
+      const session = await restoreSession();
 
-      if (!mounted) return
+      if (!mounted) return;
 
       if (session) {
-        setCurrentUser(session.user)
-        setAuthStatus('authenticated')
+        setCurrentUser(session.user);
+        setAuthStatus("authenticated");
       } else {
-      setAuthStatus('unauthenticated')
+        setAuthStatus("unauthenticated");
       }
     }
 
-    initializeAuth()
+    initializeAuth();
 
     return () => {
-      mounted = false
-    }
-  }, [])
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (authStatus !== "authenticated") return undefined;
@@ -1313,7 +1513,9 @@ export default function App() {
 
       try {
         const response = await taskApi.getTasks();
-        const taskList = Array.isArray(response) ? response : response.results || [];
+        const taskList = Array.isArray(response)
+          ? response
+          : response.results || [];
 
         if (!cancelled) {
           setTasks(taskList.map(mapTaskFromApi));
@@ -1342,13 +1544,17 @@ export default function App() {
 
       try {
         const response = await projectApi.getProjects();
-        const projectList = Array.isArray(response) ? response : response.results || [];
+        const projectList = Array.isArray(response)
+          ? response
+          : response.results || [];
 
         if (!cancelled) {
           const mappedProjects = projectList.map(mapProjectFromApi);
           setProjects(mappedProjects);
           setSelectedProjectId((current) =>
-            current && mappedProjects.some((project) => project.id === current) ? current : null,
+            current && mappedProjects.some((project) => project.id === current)
+              ? current
+              : null,
           );
         }
       } catch (error) {
@@ -1359,12 +1565,16 @@ export default function App() {
     }
 
     loadProjects();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [authStatus]);
 
   async function refreshProjects() {
     const response = await projectApi.getProjects();
-    const projectList = Array.isArray(response) ? response : response.results || [];
+    const projectList = Array.isArray(response)
+      ? response
+      : response.results || [];
     const mappedProjects = projectList.map(mapProjectFromApi);
     setProjects(mappedProjects);
     return mappedProjects;
@@ -1442,9 +1652,13 @@ export default function App() {
 
       const mappedProject = mapProjectFromApi(savedProject);
       setProjects((current) => {
-        const exists = current.some((project) => project.id === mappedProject.id);
+        const exists = current.some(
+          (project) => project.id === mappedProject.id,
+        );
         return exists
-          ? current.map((project) => project.id === mappedProject.id ? mappedProject : project)
+          ? current.map((project) =>
+              project.id === mappedProject.id ? mappedProject : project,
+            )
           : [mappedProject, ...current];
       });
       if (!editingProject) setSelectedProjectId(mappedProject.id);
@@ -1460,15 +1674,24 @@ export default function App() {
   }
 
   async function deleteProject(project) {
-    if (!window.confirm(`Delete project “${project.name}”? Its tasks will remain in your account but become unassigned.`)) return;
+    if (
+      !window.confirm(
+        `Delete project “${project.name}”? Its tasks will remain in your account but become unassigned.`,
+      )
+    )
+      return;
 
     try {
       setProjectError("");
       await projectApi.deleteProject(project.id);
-      setProjects((current) => current.filter((item) => item.id !== project.id));
+      setProjects((current) =>
+        current.filter((item) => item.id !== project.id),
+      );
       setSelectedProjectId(null);
       const response = await taskApi.getTasks();
-      const taskList = Array.isArray(response) ? response : response.results || [];
+      const taskList = Array.isArray(response)
+        ? response
+        : response.results || [];
       setTasks(taskList.map(mapTaskFromApi));
     } catch (error) {
       setProjectError(error.message);
@@ -1478,8 +1701,14 @@ export default function App() {
   async function assignTaskToProject(taskId, projectId) {
     try {
       setProjectError("");
-      const updatedTask = await taskApi.updateTask(taskId, { project: projectId });
-      setTasks((current) => current.map((task) => task.id === taskId ? mapTaskFromApi(updatedTask) : task));
+      const updatedTask = await taskApi.updateTask(taskId, {
+        project: projectId,
+      });
+      setTasks((current) =>
+        current.map((task) =>
+          task.id === taskId ? mapTaskFromApi(updatedTask) : task,
+        ),
+      );
       await refreshProjects();
     } catch (error) {
       setProjectError(error.message);
@@ -1504,52 +1733,52 @@ export default function App() {
   }
 
   async function handleLogin(credentials) {
-    setAuthLoading(true)
-    setAuthError('')
+    setAuthLoading(true);
+    setAuthError("");
 
     try {
-      const result = await authApi.login(credentials)
+      const result = await authApi.login(credentials);
 
-      setCurrentUser(result.user)
-      setAuthStatus('authenticated')
+      setCurrentUser(result.user);
+      setAuthStatus("authenticated");
     } catch (error) {
-      setAuthError(error.message)
+      setAuthError(error.message);
     } finally {
-      setAuthLoading(false)
+      setAuthLoading(false);
     }
   }
 
   async function handleRegister(userData) {
-    setAuthLoading(true)
-    setAuthError('')
+    setAuthLoading(true);
+    setAuthError("");
 
     try {
-      const result = await authApi.register(userData)
+      const result = await authApi.register(userData);
 
-      setCurrentUser(result.user)
-      setAuthStatus('authenticated')
+      setCurrentUser(result.user);
+      setAuthStatus("authenticated");
     } catch (error) {
-      setAuthError(error.message)
+      setAuthError(error.message);
     } finally {
-      setAuthLoading(false)
+      setAuthLoading(false);
     }
   }
 
   async function handleLogout() {
     try {
-      await authApi.logout()
+      await authApi.logout();
     } catch (error) {
-      console.error('Logout failed:', error)
+      console.error("Logout failed:", error);
     } finally {
-      setCurrentUser(null)
-      setAuthStatus('unauthenticated')
-      setActive('overview')
-      setSearch('')
-      setTasks([])
-      setTaskError('')
-      setProjects([])
-      setSelectedProjectId(null)
-      setProjectError('')
+      setCurrentUser(null);
+      setAuthStatus("unauthenticated");
+      setActive("overview");
+      setSearch("");
+      setTasks([]);
+      setTaskError("");
+      setProjects([]);
+      setSelectedProjectId(null);
+      setProjectError("");
     }
   }
 
@@ -1560,23 +1789,23 @@ export default function App() {
       { id: "help", label: "Help & support" },
     ].find((item) => item.id === active)?.label || "Overview";
 
-    if (authStatus === 'loading') {
-      return (
-        <div
-          style={{
-            minHeight: '100vh',
-            display: 'grid',
-            placeItems: 'center',
-            fontFamily: 'sans-serif',
-            color: '#7358df',
-          }}
-        >
+  if (authStatus === "loading") {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          fontFamily: "sans-serif",
+          color: "#7358df",
+        }}
+      >
         Loading your FlowSpace workspace...
-        </div>
-      )
-    }
+      </div>
+    );
+  }
 
-  if (authStatus !== 'authenticated') {
+  if (authStatus !== "authenticated") {
     return (
       <AuthPage
         onLogin={handleLogin}
@@ -1584,114 +1813,116 @@ export default function App() {
         loading={authLoading}
         error={authError}
       />
-    )
+    );
   }
 
-
-return (
-  <div className="app-shell">
-    <Sidebar
-      active={active}
-      onNavigate={navigate}
-      mobileOpen={mobileOpen}
-      onClose={() => setMobileOpen(false)}
-      user={currentUser}
-      onLogout={handleLogout}
-    />
-
-    <div className="app-main">
-      <Topbar
-        search={search}
-        setSearch={setSearch}
-        onMenu={() => setMobileOpen(true)}
-        onNotifications={() => setNotificationsOpen((open) => !open)}
-        notificationsOpen={notificationsOpen}
-        apiStatus={apiStatus}
-        activeLabel={activeLabel}
+  return (
+    <div className="app-shell">
+      <Sidebar
+        active={active}
+        onNavigate={navigate}
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
         user={currentUser}
+        onLogout={handleLogout}
       />
 
-      <main className="page-content">
-        {active === "overview" ? (
-          <Dashboard
-            tasks={tasks}
-            onToggleTask={toggleTask}
-            onDeleteTask={deleteTask}
-            onAddTask={() => setModalOpen(true)}
-            search={search}
-            onNavigate={navigate}
-            onShowAllTasks={() => navigate("tasks")}
-            taskLoading={taskLoading}
-            taskError={taskError}
-            projects={projects}
-            projectsLoading={projectLoading}
-            onSelectProject={setSelectedProjectId}
-          />
-        ) : active === "tasks" ? (
-          <TasksPage
-            tasks={tasks}
-            onToggleTask={toggleTask}
-            onDeleteTask={deleteTask}
-            onAddTask={() => setModalOpen(true)}
-            search={search}
-            taskLoading={taskLoading}
-            taskError={taskError}
-          />
-        ) : active === "projects" ? (
-          <ProjectsPage
-            projects={projects}
-            tasks={tasks}
-            selectedProject={projects.find(
-              (project) => project.id === selectedProjectId
-            ) || null}
-            loading={projectLoading}
-            error={projectError}
-            onSelectProject={setSelectedProjectId}
-            onBack={() => setSelectedProjectId(null)}
-            onCreate={openCreateProject}
-            onEdit={openEditProject}
-            onDelete={deleteProject}
-            onAssignTask={assignTaskToProject}
-            onToggleTask={toggleTask}
-            onDeleteTask={deleteTask}
-          />
-        ) : active === "calendar" ? (
-          <CalendarPage />
-        ) : active === "documents" ? (
-          <DocumentsPage />
-        ) : active === "focus" ? (
-          <FocusPage />
-        ) : (
-          <PlaceholderPage active={active} />
-        )}
-      </main>
+      <div className="app-main">
+        <Topbar
+          search={search}
+          setSearch={setSearch}
+          onMenu={() => setMobileOpen(true)}
+          onNotifications={() => setNotificationsOpen((open) => !open)}
+          notificationsOpen={notificationsOpen}
+          apiStatus={apiStatus}
+          activeLabel={activeLabel}
+          user={currentUser}
+        />
+
+        <main className="page-content">
+          {active === "overview" ? (
+            <Dashboard
+              tasks={tasks}
+              onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
+              onAddTask={() => setModalOpen(true)}
+              search={search}
+              onNavigate={navigate}
+              onShowAllTasks={() => navigate("tasks")}
+              taskLoading={taskLoading}
+              taskError={taskError}
+              projects={projects}
+              projectsLoading={projectLoading}
+              onSelectProject={setSelectedProjectId}
+            />
+          ) : active === "tasks" ? (
+            <TasksPage
+              tasks={tasks}
+              onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
+              onAddTask={() => setModalOpen(true)}
+              search={search}
+              taskLoading={taskLoading}
+              taskError={taskError}
+            />
+          ) : active === "projects" ? (
+            <ProjectsPage
+              projects={projects}
+              tasks={tasks}
+              selectedProject={
+                projects.find((project) => project.id === selectedProjectId) ||
+                null
+              }
+              loading={projectLoading}
+              error={projectError}
+              onSelectProject={setSelectedProjectId}
+              onBack={() => setSelectedProjectId(null)}
+              onCreate={openCreateProject}
+              onEdit={openEditProject}
+              onDelete={deleteProject}
+              onAssignTask={assignTaskToProject}
+              onToggleTask={toggleTask}
+              onDeleteTask={deleteTask}
+            />
+          ) : active === "calendar" ? (
+            <CalendarPage />
+          ) : active === "documents" ? (
+            <DocumentsPage />
+          ) : active === "focus" ? (
+            <FocusPage />
+          ) : active === "goals" ? (
+            <GoalsPage />
+          ) : (
+            <PlaceholderPage active={active} />
+          )}
+        </main>
+      </div>
+
+      {modalOpen && (
+        <AddTaskModal
+          onClose={() => setModalOpen(false)}
+          onAdd={addTask}
+          saving={taskSaving}
+          error={taskError}
+        />
+      )}
+
+      {projectModalOpen && (
+        <ProjectModal
+          project={editingProject}
+          onClose={() => {
+            setProjectModalOpen(false);
+            setEditingProject(null);
+          }}
+          onSave={saveProject}
+          saving={projectSaving}
+          error={projectError}
+        />
+      )}
+
+      <span className="sr-only" aria-live="polite">
+        Current section: {activeLabel}
+      </span>
     </div>
-
-    {modalOpen && (
-      <AddTaskModal
-        onClose={() => setModalOpen(false)}
-        onAdd={addTask}
-        saving={taskSaving}
-        error={taskError}
-      />
-    )}
-
-    {projectModalOpen && (
-      <ProjectModal
-        project={editingProject}
-        onClose={() => {
-          setProjectModalOpen(false);
-          setEditingProject(null);
-        }}
-        onSave={saveProject}
-        saving={projectSaving}
-        error={projectError}
-      />
-    )}
-
-    <span className="sr-only" aria-live="polite">
-      Current section: {activeLabel}
-    </span>
-  </div>
-);
+  );
 }

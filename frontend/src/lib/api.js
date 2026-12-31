@@ -305,6 +305,72 @@ export const focusApi = {
   },
 };
 
+export const goalApi = {
+  getGoals() {
+    return request("/goals/", {
+      authenticated: true,
+    });
+  },
+
+  createGoal(goalData) {
+    return request("/goals/", {
+      method: "POST",
+      authenticated: true,
+      body: goalData,
+    });
+  },
+
+  updateGoal(goalId, updates) {
+    return request(`/goals/${goalId}/`, {
+      method: "PATCH",
+      authenticated: true,
+      body: updates,
+    });
+  },
+
+  deleteGoal(goalId) {
+    return request(`/goals/${goalId}/`, {
+      method: "DELETE",
+      authenticated: true,
+    });
+  },
+
+  getMilestones(goalId) {
+    return request(`/goals/${goalId}/milestones/`, {
+      authenticated: true,
+    });
+  },
+
+  createMilestone(goalId, milestoneData) {
+    return request(`/goals/${goalId}/milestones/`, {
+      method: "POST",
+      authenticated: true,
+      body: milestoneData,
+    });
+  },
+
+  updateMilestone(goalId, milestoneId, updates) {
+    return request(
+      `/goals/${goalId}/milestones/${milestoneId}/`,
+      {
+        method: "PATCH",
+        authenticated: true,
+        body: updates,
+      },
+    );
+  },
+
+  deleteMilestone(goalId, milestoneId) {
+    return request(
+      `/goals/${goalId}/milestones/${milestoneId}/`,
+      {
+        method: "DELETE",
+        authenticated: true,
+      },
+    );
+  },
+};
+
 // Restore a previous login after the browser reloads.
 // The refresh token remains inside the backend's HttpOnly cookie.
 export function restoreSession() {

@@ -1,10 +1,10 @@
 # FlowSpace
 
-**FlowSpace** is an intelligent productivity and document-management workspace designed to bring tasks, projects, important documents, deadlines, focus sessions, and productivity insights together in one place.
+**FlowSpace** is an intelligent productivity and document-management workspace designed to bring tasks, projects, important documents, deadlines, focus sessions, goals, and productivity insights together in one place.
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, and Focus Sessions are implemented and tested locally. Goals, Analytics, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, and Goals are implemented and tested locally. Analytics, Notification Center, Settings, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
 
 ---
 
@@ -18,7 +18,6 @@ The project is being developed as a full-stack SaaS application with a React fro
 - [Getting started](#getting-started)
 - [Environment variables](#environment-variables)
 - [Run FlowSpace](#run-flowspace)
-- [Useful Docker commands](#useful-docker-commands)
 - [Application URLs](#application-urls)
 - [API overview](#api-overview)
 - [Data model overview](#data-model-overview)
@@ -40,6 +39,8 @@ FlowSpace is intended to be more than a basic to-do list. The goal is to provide
 - Receive timely reminders for tasks and document renewals.
 - Use OCR-assisted document processing to reduce manual data entry.
 - Plan focused work sessions and breaks, then review session history.
+- Set measurable personal and professional goals.
+- Track milestones and goal progress.
 - Understand productivity through useful summaries and analytics.
 
 ## Implemented features
@@ -151,6 +152,23 @@ The following features are implemented in the current development version and ha
 - Automatic Focus-to-Break cycling is not implemented yet; users select and start each session type manually.
 - Browser-closed push delivery is not implemented yet; it is planned as a separate Web Push enhancement.
 
+### Goals and Milestones
+
+- Create, view, update, and delete personal or professional goals.
+- Goal categories: `career`, `learning`, `personal`, `health`, `financial`, and `other`.
+- Define a measurable target using target value, current value, and unit.
+- Optional target date and goal description.
+- Automatically calculated progress percentage based on current value and target value.
+- Goal status is automatically managed as `not_started`, `in_progress`, or `completed`.
+- Goal status changes automatically when progress reaches or falls below the target.
+- Progress percentage is capped at 100%.
+- Create, view, update, complete, and delete milestones within a goal.
+- Milestone completion is tracked independently from numerical goal progress.
+- Search goals and filter by category and status.
+- Goal data and milestone records persist in PostgreSQL.
+- Authenticated API endpoints restrict users to their own goals and milestones.
+- React Goals interface connected to the backend API.
+
 ### Development environment
 
 - Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
@@ -163,7 +181,6 @@ The following features are implemented in the current development version and ha
 
 These modules and improvements are part of the FlowSpace roadmap and are not yet complete:
 
-- **Goals:** Set, organize, and monitor personal or professional goals, with progress tracking and task linking.
 - **Analytics:** Provide meaningful productivity summaries, trends, and historical insights.
 - **Automatic Pomodoro cycle:** Optionally move between Focus, Short Break, and Long Break sessions automatically.
 - **Web Push notifications:** Deliver session-finished notifications when the browser is closed or the app is not open, using a Service Worker and Web Push setup.
@@ -199,10 +216,37 @@ FlowSpace/
 │
 ├── backend/
 │   ├── accounts/
+│   │   ├── migrations/
+│   │   ├── views.py
+│   │   ├── serializers.py
+│   │   ├── urls.py
+│   │   └── tests.py
+│   │
 │   ├── config/
+│   │   ├── settings.py
+│   │   ├── urls.py
+│   │   ├── celery.py
+│   │   ├── asgi.py
+│   │   └── wsgi.py
+│   │
 │   ├── core/
+│   │   ├── migrations/
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── serializers.py
+│   │   ├── tasks.py
+│   │   ├── urls.py
+│   │   └── tests.py
+│   │
 │   ├── documents/
-│   ├── notifications/
+│   │   ├── migrations/
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── serializers.py
+│   │   ├── ocr.py
+│   │   ├── metadata.py
+│   │   └── urls.py
+│   │
 │   ├── focus/
 │   │   ├── migrations/
 │   │   ├── __init__.py
@@ -210,42 +254,78 @@ FlowSpace/
 │   │   ├── apps.py
 │   │   ├── models.py
 │   │   ├── serializers.py
-│   │   ├── tests.py
+│   │   ├── views.py
 │   │   ├── urls.py
-│   │   └── views.py
-│   ├── Dockerfile
+│   │   └── tests.py
+│   │
+│   ├── goals/
+│   │   ├── migrations/
+│   │   │   └── 0001_initial.py
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── serializers.py
+│   │   ├── views.py
+│   │   ├── urls.py
+│   │   └── tests.py
+│   │
+│   ├── notifications/
+│   │   ├── migrations/
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── scheduler.py
+│   │   └── tasks.py
+│   │
+│   ├── media/
+│   │   └── documents/
+│   │
 │   ├── manage.py
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── Dockerfile
 │
 ├── frontend/
 │   ├── public/
-│   └── src/
-│       ├── components/
-│       │   ├── ui/
-│       │   ├── AuthPage.jsx
-│       │   ├── CalendarPage.jsx
-│       │   ├── CalendarPage.css
-│       │   ├── DocumentsPage.jsx
-│       │   ├── DocumentsPage.css
-│       │   ├── FocusPage.jsx
-│       │   └── FocusPage.css
-│       ├── lib/
-│       │   ├── api.js
-│       │   └── utils.js
-│       ├── App.jsx
-│       ├── main.jsx
-│       ├── dashboard.css
-│       ├── index.css
-│       └── projects.css
+│   │
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ui/
+│   │   │   ├── AuthPage.jsx
+│   │   │   ├── CalendarPage.jsx
+│   │   │   ├── CalendarPage.css
+│   │   │   ├── DocumentsPage.jsx
+│   │   │   ├── DocumentsPage.css
+│   │   │   ├── FocusPage.jsx
+│   │   │   ├── FocusPage.css
+│   │   │   ├── GoalsPage.jsx
+│   │   │   └── GoalsPage.css
+│   │   │
+│   │   ├── lib/
+│   │   │   ├── api.js
+│   │   │   └── utils.js
+│   │   │
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   ├── index.css
+│   │   └── dashboard.css
+│   │
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── index.html
+│   └── Dockerfile.dev
 │
 ├── .env.example
 ├── .gitignore
-├── LICENSE
+├── docker-compose.yml
 ├── README.md
-└── docker-compose.yml
+└── LICENSE
 ```
 
-The tree above highlights the main application files; additional source files, tests, and migrations exist inside these directories. Local-only files such as `.env`, uploaded media, `__pycache__`, and generated dependencies are intentionally not shown.
+The tree highlights the main application directories and important source files. Each Django app also contains supporting files, migrations, and other modules required by the application.
+
+The frontend is organized into reusable components, page-specific stylesheets, and shared API utilities.
+
+The `backend/media/documents/` directory is used for locally uploaded documents during development. Uploaded documents and other local-only files are excluded from version control.
 
 ### High-level request and background-task flow
 
@@ -266,7 +346,15 @@ Django periodic scheduler configuration
 Celery Beat ---> Redis ---> Celery Worker ---> Django email backend ---> Mailpit
 ```
 
-The backend scopes tasks, projects, documents, focus sessions, and reminder records to their owning authenticated user. Project progress is calculated from assigned tasks. The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model. Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders. Focus session state and elapsed time are stored in PostgreSQL; browser notifications and sound are handled by the frontend while it is running.
+The backend scopes tasks, projects, documents, focus sessions, goals, and reminder records to their owning authenticated user.
+
+Project progress is calculated from assigned tasks. Goal progress is calculated from its current value and target value, while milestone completion is tracked independently.
+
+The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model.
+
+Celery Beat places periodic jobs on Redis, and the Celery Worker processes reminder synchronization and due email reminders.
+
+Focus session state and elapsed time are stored in PostgreSQL; browser notifications and sound are handled by the frontend while it is running.
 
 ## Getting started
 
@@ -490,6 +578,21 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | POST | `/focus/sessions/{id}/complete/` | Complete an active session |
 | POST | `/focus/sessions/{id}/cancel/` | Cancel an active session |
 
+### Goals
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/goals/` | List the current user's goals |
+| POST | `/goals/` | Create a goal |
+| GET | `/goals/{id}/` | Retrieve goal details and milestones |
+| PATCH | `/goals/{id}/` | Update goal details or progress |
+| DELETE | `/goals/{id}/` | Delete a goal |
+| GET | `/goals/{id}/milestones/` | List goal milestones |
+| POST | `/goals/{id}/milestones/` | Create a milestone |
+| GET | `/goals/{id}/milestones/{milestone_id}/` | Retrieve a milestone |
+| PATCH | `/goals/{id}/milestones/{milestone_id}/` | Update a milestone |
+| DELETE | `/goals/{id}/milestones/{milestone_id}/` | Delete a milestone |
+
 A focus session can optionally reference a task using its `task` ID. The API exposes the task title as `task_title`. Users can only link their own tasks and access their own session records. Session status and elapsed time are controlled by the backend lifecycle actions, not by direct client-side updates.
 
 A task can optionally reference a project using its `project` ID. The Task API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
@@ -527,6 +630,22 @@ A reminder log belongs to a user and is associated with exactly one task or one 
 
 A focus session belongs to one user and may optionally reference one of that user's tasks. It stores the session type (`focus`, `short_break`, or `long_break`), status (`running`, `paused`, `completed`, or `cancelled`), planned duration, accumulated elapsed seconds, start time, last resume time, end time, and timestamps. The database enforces a positive planned duration and at most one running or paused session per user. Deleting a linked task leaves the session record intact and clears its task relationship.
 
+### Goal
+
+A goal belongs to one user and stores its title, description, category, target value, current value, unit, optional target date, status, completion timestamp, and timestamps.
+
+Its progress percentage is calculated from current value and target value, capped at 100%. The goal status is automatically updated according to its progress:
+
+- `not_started`: Current value is zero.
+- `in_progress`: Current value is greater than zero but below the target.
+- `completed`: Current value has reached or exceeded the target.
+
+### GoalMilestone
+
+A milestone belongs to one goal and stores its title, description, completion state, display order, completion timestamp, and timestamps.
+
+Milestone completion is tracked separately and does not automatically modify the goal's numerical progress. Deleting a goal also deletes its associated milestones.
+
 ## Email reminder system
 
 ### Reminder schedule
@@ -559,38 +678,49 @@ The backend and Celery Worker use `mailpit:1025` as their SMTP destination insid
 
 ## Testing
 
-Run the Focus API tests:
+### Goals API tests
+
+```bash
+docker compose exec backend python manage.py test goals
+```
+
+### Focus API tests
 
 ```bash
 docker compose exec backend python manage.py test focus
 ```
 
-Run the notification tests:
+### Notification tests
 
 ```bash
 docker compose exec backend python manage.py test notifications
 ```
 
-Run the complete backend test suite:
+### Complete backend test suite
 
 ```bash
 docker compose exec backend python manage.py test
 ```
 
-Run Django's system checks and inspect Focus migrations:
+### Django system checks
 
 ```bash
 docker compose exec backend python manage.py check
-docker compose exec backend python manage.py showmigrations focus
 ```
 
-Build the frontend for production:
+### Inspect migrations
 
 ```bash
-docker compose exec frontend npm run build
+docker compose exec backend python manage.py showmigrations
 ```
 
-The Focus API test module contains 12 tests. The latest locally reported full backend test run after adding Focus Sessions passed. Re-run the commands above after pulling changes or modifying the code; test counts may change as new tests are added.
+### Frontend production build
+
+```bash
+docker compose run --rm frontend npm run build
+```
+
+The Goals API tests and complete backend test suite have been run successfully during local development. Focus and notification tests have also been tested. Re-run the commands above after pulling changes or modifying the code.
 
 ## Development workflow
 
@@ -622,4 +752,4 @@ When adding or updating a feature:
 
 This README is the central project overview and development log. Update it as FlowSpace evolves so that the repository always explains what is implemented, what is being tested, and what is still planned.
 
-**Last documentation update:** 30 December 2026
+**Last documentation update:** 31 December 2026
