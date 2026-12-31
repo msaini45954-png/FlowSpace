@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.template import response
 from django.test import TestCase
 from rest_framework.test import APIClient
+from .models import UserPreference
 
 User = get_user_model()
 
@@ -59,4 +60,298 @@ class AuthEndpointTests(TestCase):
             format="json",
             **self.csrf_headers,
         )
+        self.assertEqual(response.status_code, 401)
+
+
+class ProfileEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        self.user = User.objects.create_user(
+            username="profile@example.com",
+            email="profile@example.com",
+            first_name="Original Name",
+            password="Profile-Test-Password-93!",
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+    def test_get_profile(self):
+        response = self.client.get("/api/v1/auth/me/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["user"]["full_name"],
+            "Original Name",
+        )
+        self.assertEqual(
+            response.data["user"]["email"],
+            "profile@example.com",
+        )
+
+    def test_update_full_name_and_email(self):
+        response = self.client.patch(
+            "/api/v1/auth/me/",
+            {
+                "full_name": "Updated Name",
+                "email": "NEW@example.com",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["user"]["full_name"],
+            "Updated Name",
+        )
+        self.assertEqual(
+            response.data["user"]["email"],
+            "new@example.com",
+        )
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "Updated Name")
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertEqual(self.user.username, "new@example.com")
+
+    def test_update_only_full_name(self):
+        response = self.client.patch(
+            "/api/v1/auth/me/",
+            {"full_name": "Only Name Updated"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["user"]["full_name"],
+            "Only Name Updated",
+        )
+        self.assertEqual(
+            response.data["user"]["email"],
+            "profile@example.com",
+        )
+
+    def test_duplicate_email_is_rejected(self):
+        User.objects.create_user(
+            username="another@example.com",
+            email="another@example.com",
+            password="Another-Test-Password-93!",
+        )
+
+        response = self.client.patch(
+            "/api/v1/auth/me/",
+            {"email": "another@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "profile@example.com")
+
+    def test_unauthenticated_profile_access_is_rejected(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.patch(
+            "/api/v1/auth/me/",
+            {"full_name": "Unauthorized Update"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+class ChangePasswordEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        self.user = User.objects.create_user(
+            username="password@example.com",
+            email="password@example.com",
+            password="Current-Password-93!",
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+    def test_change_password_successfully(self):
+        response = self.client.post(
+            "/api/v1/auth/change-password/",
+            {
+                "old_password": "Current-Password-93!",
+                "new_password": "Updated-Strong-Password-93!",
+                "confirm_new_password": "Updated-Strong-Password-93!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["detail"],
+            "Password changed successfully.",
+        )
+
+        self.user.refresh_from_db()
+        self.assertTrue(
+            self.user.check_password("Updated-Strong-Password-93!")
+        )
+        self.assertFalse(
+            self.user.check_password("Current-Password-93!")
+        )
+
+    def test_incorrect_old_password_is_rejected(self):
+        response = self.client.post(
+            "/api/v1/auth/change-password/",
+            {
+                "old_password": "Wrong-Password-93!",
+                "new_password": "Updated-Strong-Password-93!",
+                "confirm_new_password": "Updated-Strong-Password-93!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.user.refresh_from_db()
+        self.assertTrue(
+            self.user.check_password("Current-Password-93!")
+        )
+
+    def test_password_mismatch_is_rejected(self):
+        response = self.client.post(
+            "/api/v1/auth/change-password/",
+            {
+                "old_password": "Current-Password-93!",
+                "new_password": "Updated-Strong-Password-93!",
+                "confirm_new_password": "Different-Password-93!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_weak_new_password_is_rejected(self):
+        response = self.client.post(
+            "/api/v1/auth/change-password/",
+            {
+                "old_password": "Current-Password-93!",
+                "new_password": "123",
+                "confirm_new_password": "123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_unauthenticated_password_change_is_rejected(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            "/api/v1/auth/change-password/",
+            {
+                "old_password": "Current-Password-93!",
+                "new_password": "Updated-Strong-Password-93!",
+                "confirm_new_password": "Updated-Strong-Password-93!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+class UserPreferencesEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        self.user = User.objects.create_user(
+            username="preferences@example.com",
+            email="preferences@example.com",
+            password="Preferences-Test-Password-93!",
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+        self.url = "/api/v1/auth/preferences/"
+
+    def test_get_preferences_creates_default_preferences(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            response.data["preferences"]["in_app_notifications_enabled"]
+        )
+        self.assertTrue(
+            response.data["preferences"]["task_email_reminders_enabled"]
+        )
+        self.assertTrue(
+            response.data["preferences"]["document_email_reminders_enabled"]
+        )
+        self.assertTrue(
+            UserPreference.objects.filter(user=self.user).exists()
+        )
+
+    def test_update_all_preferences(self):
+        response = self.client.patch(
+            self.url,
+            {
+                "in_app_notifications_enabled": False,
+                "task_email_reminders_enabled": False,
+                "document_email_reminders_enabled": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            response.data["preferences"]["in_app_notifications_enabled"]
+        )
+        self.assertFalse(
+            response.data["preferences"]["task_email_reminders_enabled"]
+        )
+        self.assertTrue(
+            response.data["preferences"]["document_email_reminders_enabled"]
+        )
+
+    def test_update_single_preference(self):
+        response = self.client.patch(
+            self.url,
+            {"task_email_reminders_enabled": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            response.data["preferences"]["task_email_reminders_enabled"]
+        )
+        self.assertTrue(
+            response.data["preferences"]["in_app_notifications_enabled"]
+        )
+        self.assertTrue(
+            response.data["preferences"]["document_email_reminders_enabled"]
+        )
+
+    def test_preferences_are_user_specific(self):
+        other_user = User.objects.create_user(
+            username="other@example.com",
+            email="other@example.com",
+            password="Other-Test-Password-93!",
+        )
+
+        response = self.client.patch(
+            self.url,
+            {"in_app_notifications_enabled": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        other_preferences, _ = UserPreference.objects.get_or_create(
+            user=other_user
+        )
+
+        self.assertTrue(other_preferences.in_app_notifications_enabled)
+
+    def test_unauthenticated_preferences_access_is_rejected(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.url)
+
         self.assertEqual(response.status_code, 401)

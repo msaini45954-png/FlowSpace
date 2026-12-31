@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, Goals, Analytics, and Notification Center are implemented and tested locally. Settings and production deployment hardening remain on the roadmap.
+> **Project status:** Active development. Authentication, account settings, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, Goals, Analytics, and Notification Center are implemented and tested locally. Production deployment hardening remains on the roadmap.
 
 ---
 
@@ -57,6 +57,10 @@ The following features are implemented in the current development version and ha
 - Session restoration after a browser reload.
 - Refresh-token rotation with blacklist support.
 - Invalid or blacklisted refresh tokens return an authentication error instead of an unhandled server error.
+- Update account full name and email address.
+- Change password after verifying the current password.
+- Validate new passwords using Django's password validators.
+- Synchronize the account username when the email address changes.
 
 ### Task management
 
@@ -117,7 +121,7 @@ The following features are implemented in the current development version and ha
 - Completed tasks stop receiving future pending reminders.
 - Changing a task deadline or document expiry date replaces stale pending reminders.
 - Deleting a task or document removes its related reminder records through database relationships.
-- Reminder records track pending, sent, and failed states, attempts, scheduled times, and delivery timestamps.
+- Reminder records track pending, sent, failed, and skipped states, attempts, scheduled times, and delivery timestamps.
 - Deduplication keys prevent repeated scheduling of the same reminder.
 - Failed email attempts use a retry schedule, with a maximum of three attempts.
 - Celery Beat schedules reminder synchronization every five minutes and due-reminder dispatch every minute.
@@ -208,6 +212,22 @@ The following features are implemented in the current development version and ha
 - Loading, error, and empty states.
 - Responsive notification interface for desktop, tablet, and mobile layouts.
 
+### Settings
+
+- Update account profile information, including full name and email address.
+- Change account password with current-password verification.
+- Validate new passwords using Django password validators.
+- Configure in-app notification preferences.
+- Enable or disable task email reminders independently.
+- Enable or disable document expiry email reminders independently.
+- Load and update preferences through authenticated API endpoints.
+- Save notification preference changes immediately.
+- Preserve existing reminder schedules when notification preferences change.
+- Mark disabled email reminders as `skipped` rather than `sent`.
+- Apply preferences independently to in-app notifications and email delivery.
+- React Settings interface with profile, security, and notification sections.
+- Responsive layouts for desktop, tablet, and mobile screens.
+
 ### Development environment
 
 - Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
@@ -220,7 +240,6 @@ The following features are implemented in the current development version and ha
 
 These modules and improvements are part of the FlowSpace roadmap and are not yet complete:
 
-- **Settings:** Manage account details, notification preferences, and application preferences.
 - **Automatic Pomodoro cycle:** Optionally move between Focus, Short Break, and Long Break sessions automatically.
 - **Web Push notifications:** Deliver session-finished notifications when the browser is closed or the app is not open, using a Service Worker and Web Push setup.
 - **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
@@ -255,6 +274,7 @@ FlowSpace/
 ├── backend/
 │   ├── accounts/
 │   │   ├── migrations/
+│   │   ├── models.py
 │   │   ├── views.py
 │   │   ├── serializers.py
 │   │   ├── urls.py
@@ -349,7 +369,9 @@ FlowSpace/
 │   │   │   ├── GoalsPage.jsx
 │   │   │   ├── GoalsPage.css
 │   │   │   ├── AnalyticsPage.jsx
-│   │   │   └── AnalyticsPage.css
+│   │   │   ├── AnalyticsPage.css
+│   │   │   ├── SettingsPage.jsx
+│   │   │   └── SettingsPage.css
 │   │   │
 │   │   ├── lib/
 │   │   │   ├── api.js
@@ -586,6 +608,23 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | POST | `/auth/refresh/` | Refresh the access token using the refresh cookie |
 | POST | `/auth/logout/` | Log out and clear the refresh session |
 | GET | `/auth/me/` | Retrieve the authenticated user's profile |
+| PATCH | `/auth/me/` | Update the authenticated user's profile |
+
+### Settings
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/auth/change-password/` | Change the current user's password |
+| GET | `/auth/preferences/` | Retrieve notification preferences |
+| PATCH | `/auth/preferences/` | Update notification preferences |
+
+Notification preference fields:
+
+- `in_app_notifications_enabled`
+- `task_email_reminders_enabled`
+- `document_email_reminders_enabled`
+
+All Settings endpoints require authentication.
 
 ### Tasks
 
@@ -718,7 +757,7 @@ The Calendar is a frontend aggregation of existing records rather than a separat
 
 ### ReminderLog
 
-A reminder log belongs to a user and is associated with exactly one task or one document. It stores the reminder type, target deadline/expiry boundary, scheduled time, unique deduplication key, delivery status, attempt count, sent timestamp, and last error. Deleting the associated task or document cascades to its reminder records.
+A reminder log belongs to a user and is associated with exactly one task or one document. It stores the reminder type, target deadline/expiry boundary, scheduled time, unique deduplication key, delivery status (`pending`, `sent`, `failed`, and `skipped`), attempt count, sent timestamp, and last error. Deleting the associated task or document cascades to its reminder records.
 
 ### Notification
 
@@ -761,6 +800,12 @@ Daily activity is grouped by local calendar date and includes:
 - Completed focus sessions.
 - Goals completed.
 
+### UserPreference
+
+A user preference record belongs to one user through a one-to-one relationship. It stores independent boolean settings for in-app notifications, task email reminders, and document expiry email reminders.
+
+All three preferences default to enabled. Preference records are created automatically when the authenticated user retrieves their settings.
+
 ## Email reminder system
 
 ### Reminder schedule
@@ -792,6 +837,12 @@ The backend and Celery Worker use `mailpit:1025` as their SMTP destination insid
 **Delivery limitation:** The current database-backed send flow reduces concurrent duplicate processing, but SMTP delivery and the database transaction cannot provide a strict exactly-once guarantee. A process failure after the SMTP server accepts a message but before the database transaction commits can result in a duplicate on retry. A transactional outbox and provider-side idempotency should be considered before production email delivery.
 
 ## Testing
+
+Run the Accounts tests:
+
+```bash
+docker compose exec backend python manage.py test accounts
+```
 
 Run the Analytics API tests:
 
@@ -841,11 +892,13 @@ Build the frontend for production:
 docker compose run --rm frontend npm run build
 ```
 
-The Analytics API test module contains 10 tests.
+The Accounts test module contains 17 tests covering authentication, profile updates, password changes, and notification preferences.
 
-The Notification Center test module contains 15 tests covering reminder-generated notifications, API authentication, user isolation, read/unread operations, unread count, and deletion.
+The complete backend test suite most recently passed all 101 tests.
 
-The latest complete backend test run passed all 83 tests. The frontend production build completed successfully after Notification Center integration.
+The frontend production build completed successfully after Settings integration.
+
+Settings functionality was also manually tested in the browser, including profile persistence, password change and login, notification preference persistence, and responsive layouts.
 
 ## Development workflow
 

@@ -6,6 +6,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.models import UserPreference
 from core.models import Task
 from documents.models import Document
 
@@ -116,6 +117,13 @@ def build_reminder_email(reminder, target):
 
 def create_in_app_notification(reminder, target, deadline):
     """Create one in-app notification for a due reminder."""
+
+    preferences = UserPreference.objects.filter(
+        user_id=reminder.user_id
+    ).only("in_app_notifications_enabled").first()
+
+    if preferences and not preferences.in_app_notifications_enabled:
+        return
 
     reminder_type = reminder.reminder_type
 
@@ -289,6 +297,34 @@ def process_reminder(reminder_id):
             target=task if reminder.task_id else document,
             deadline=target,
         )
+        preferences = UserPreference.objects.filter(
+            user_id=reminder.user_id
+        ).first()
+
+        email_enabled = True
+
+        if preferences:
+            if reminder.task_id:
+                email_enabled = preferences.task_email_reminders_enabled
+            else:
+                email_enabled = preferences.document_email_reminders_enabled
+
+        if not email_enabled:
+            reminder.status = ReminderLog.Status.SKIPPED
+            reminder.last_error = (
+                "Email reminders are disabled in user preferences."
+            )
+
+            reminder.save(
+                update_fields=[
+                    "status",
+                    "last_error",
+                    "updated_at",
+                ]
+            )
+
+            return "skipped"
+
         # A missing email address is a permanent delivery problem
         # until the user updates their account.
         if not recipient_email:

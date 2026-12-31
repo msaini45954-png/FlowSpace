@@ -17,11 +17,14 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import (
+    ChangePasswordSerializer,
     LoginSerializer,
     RegisterSerializer,
+    UserPreferenceSerializer,
     UserProfileSerializer,
 )
 
+from .models import UserPreference
 
 REFRESH_COOKIE_NAME = "flowspace_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth/"
@@ -206,9 +209,64 @@ class MeView(APIView):
             "user": UserProfileSerializer(request.user).data
         })
 
+    def patch(self, request):
+        serializer = UserProfileSerializer(
+            request.user,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
 
-@ensure_csrf_cookie
-def csrf_token_view(request):
-    return JsonResponse({
-        "csrfToken": get_token(request)
-    })
+        return Response({
+            "user": serializer.data
+        }, status=status.HTTP_200_OK)
+
+class ChangePasswordView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(
+            instance=request.user,
+            data=request.data,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response({
+            "detail": "Password changed successfully."
+        }, status=status.HTTP_200_OK)
+
+class UserPreferencesView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get_preferences(self, user):
+        preferences, _ = UserPreference.objects.get_or_create(
+            user=user
+        )
+        return preferences
+
+    def get(self, request):
+        preferences = self.get_preferences(request.user)
+        serializer = UserPreferenceSerializer(preferences)
+
+        return Response({
+            "preferences": serializer.data
+        })
+
+    def patch(self, request):
+        preferences = self.get_preferences(request.user)
+
+        serializer = UserPreferenceSerializer(
+            preferences,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response({
+            "preferences": serializer.data
+        }, status=status.HTTP_200_OK)

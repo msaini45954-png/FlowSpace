@@ -560,3 +560,39 @@ export function restoreSession() {
 
   return sessionRestorePromise;
 }
+
+// =========================================
+// SETTINGS API
+// =========================================
+
+export const settingsApi = {
+  updateProfile(profileData) {
+    return request("/auth/me/", {
+      method: "PATCH",
+      authenticated: true,
+      body: profileData,
+    });
+  },
+
+  changePassword(passwordData) {
+    return request("/auth/change-password/", {
+      method: "POST",
+      authenticated: true,
+      body: passwordData,
+    });
+  },
+
+  getPreferences() {
+    return request("/auth/preferences/", {
+      authenticated: true,
+    });
+  },
+
+  updatePreferences(preferences) {
+    return request("/auth/preferences/", {
+      method: "PATCH",
+      authenticated: true,
+      body: preferences,
+    });
+  },
+};

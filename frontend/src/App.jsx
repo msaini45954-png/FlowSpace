@@ -40,6 +40,7 @@ import CalendarPage from "./components/CalendarPage";
 import FocusPage from "./components/FocusPage";
 import GoalsPage from "./components/GoalsPage";
 import AnalyticsPage from "./components/AnalyticsPage";
+import SettingsPage from "./components/SettingsPage";
 import {
   authApi,
   taskApi,
@@ -2108,8 +2109,13 @@ export default function App() {
             <FocusPage />
           ) : active === "goals" ? (
             <GoalsPage />
-          ) : active === "analytics" ? (
+                    ) : active === "analytics" ? (
             <AnalyticsPage />
+          ) : active === "settings" ? (
+            <SettingsPage
+              user={currentUser}
+              onProfileUpdated={setCurrentUser}
+            />
           ) : (
             <PlaceholderPage active={active} />
           )}

@@ -7,6 +7,7 @@ from django.core import mail
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
+from accounts.models import UserPreference
 from core.models import Task
 from documents.models import Document
 
@@ -633,6 +634,47 @@ class InAppNotificationTests(TestCase):
         self.assertEqual(notification.title, "Task overdue")
         self.assertFalse(notification.is_read)
 
+    def test_in_app_notifications_can_be_disabled(self):
+        _, reminder = self.create_overdue_task()
+        UserPreference.objects.create(
+            user=self.user,
+            in_app_notifications_enabled=False,
+        )
+
+        result = process_reminder(reminder.id)
+
+        self.assertEqual(result, "sent")
+        self.assertFalse(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).exists()
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_task_email_reminders_can_be_disabled(self):
+        _, reminder = self.create_overdue_task()
+        UserPreference.objects.create(
+            user=self.user,
+            task_email_reminders_enabled=False,
+        )
+
+        result = process_reminder(reminder.id)
+        reminder.refresh_from_db()
+
+        self.assertEqual(result, "skipped")
+        self.assertEqual(reminder.status, ReminderLog.Status.SKIPPED)
+        self.assertEqual(
+            reminder.last_error,
+            "Email reminders are disabled in user preferences.",
+        )
+        self.assertEqual(reminder.attempt_count, 0)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertTrue(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).exists()
+        )
+
     def test_document_reminder_creates_in_app_notification(self):
         document = Document.objects.create(
             user=self.user,
@@ -665,6 +707,37 @@ class InAppNotificationTests(TestCase):
         )
         self.assertEqual(notification.title, "Document expired")
         self.assertFalse(notification.is_read)
+
+    def test_document_email_reminders_can_be_disabled(self):
+        document = Document.objects.create(
+            user=self.user,
+            title="Disabled Email Reminder Test Document",
+            category=Document.Category.PERSONAL,
+            file="documents/inapp-test.pdf",
+            original_filename="inapp-test.pdf",
+            expiry_date=timezone.localdate() - timedelta(days=1),
+        )
+        sync_document_reminders(document)
+        reminder = ReminderLog.objects.get(
+            document=document,
+            reminder_type=ReminderLog.ReminderType.OVERDUE,
+        )
+        UserPreference.objects.create(
+            user=self.user,
+            document_email_reminders_enabled=False,
+        )
+
+        result = process_reminder(reminder.id)
+        reminder.refresh_from_db()
+
+        self.assertEqual(result, "skipped")
+        self.assertEqual(reminder.status, ReminderLog.Status.SKIPPED)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertTrue(
+            Notification.objects.filter(
+                reminder_log=reminder,
+            ).exists()
+        )
 
     @patch(
         "notifications.tasks.send_mail",
