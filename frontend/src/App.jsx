@@ -39,6 +39,7 @@ import DocumentsPage from "./components/DocumentsPage";
 import CalendarPage from "./components/CalendarPage";
 import FocusPage from "./components/FocusPage";
 import GoalsPage from "./components/GoalsPage";
+import AnalyticsPage from "./components/AnalyticsPage";
 import { authApi, taskApi, projectApi, restoreSession } from "./lib/api";
 
 const API_BASE_URL =
@@ -1892,6 +1893,8 @@ export default function App() {
             <FocusPage />
           ) : active === "goals" ? (
             <GoalsPage />
+          ) : active === "analytics" ? (
+            <AnalyticsPage />
           ) : (
             <PlaceholderPage active={active} />
           )}

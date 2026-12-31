@@ -4,7 +4,7 @@
 
 The project is being developed as a full-stack SaaS application with a React frontend, Django REST Framework backend, PostgreSQL database, and background email-reminder processing.
 
-> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, and Goals are implemented and tested locally. Analytics, Notification Center, Settings, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
+> **Project status:** Active development. Authentication, task management, project management, document management, OCR-assisted document date extraction, scheduled email reminders, Calendar, Focus Sessions, Goals, and Analytics are implemented and tested locally. Notification Center, Settings, cloud storage, Web Push notifications for a closed browser, and production deployment hardening remain on the roadmap.
 
 ---
 
@@ -41,7 +41,7 @@ FlowSpace is intended to be more than a basic to-do list. The goal is to provide
 - Plan focused work sessions and breaks, then review session history.
 - Set measurable personal and professional goals.
 - Track milestones and goal progress.
-- Understand productivity through useful summaries and analytics.
+- Understand productivity through meaningful summaries, trends, and analytics.
 
 ## Implemented features
 
@@ -55,6 +55,8 @@ The following features are implemented in the current development version and ha
 - Refresh-token handling through an HttpOnly cookie.
 - CSRF-protected authentication requests.
 - Session restoration after a browser reload.
+- Refresh-token rotation with blacklist support.
+- Invalid or blacklisted refresh tokens return an authentication error instead of an unhandled server error.
 
 ### Task management
 
@@ -169,6 +171,26 @@ The following features are implemented in the current development version and ha
 - Authenticated API endpoints restrict users to their own goals and milestones.
 - React Goals interface connected to the backend API.
 
+### Analytics and Productivity Insights
+
+- Read-only analytics dashboard powered by existing FlowSpace database records.
+- Task statistics including total, completed, pending, and in-progress tasks.
+- Task completion rate calculated from actual task records.
+- Project-wise task counts and automatically calculated progress percentages.
+- Average project progress across the user's projects.
+- Focus analytics including total completed focus time and completed sessions.
+- Daily focus time and completed focus sessions.
+- Goal statistics including total, not-started, active, and completed goals.
+- Average goal progress calculated from current and target values.
+- Daily productivity activity including tasks created, focus minutes, completed focus sessions, and goals completed.
+- Date-range filters for the last 7, 30, and 90 days.
+- Daily activity table and focus-time trend chart.
+- Authenticated API restricts analytics data to the current user.
+- React Analytics dashboard with responsive layouts and manual data refresh.
+- No separate analytics database tables; calculations use existing application data.
+
+**Analytics date-range behaviour:** The selected date range controls the daily activity and trend data. Account-wide task, project, focus, and goal summaries are calculated from the existing account records, while today's focus statistics remain specific to the current day.
+
 ### Development environment
 
 - Docker Compose services for the React frontend, Django backend, PostgreSQL, Redis, Celery Worker, Celery Beat, and Mailpit.
@@ -181,10 +203,9 @@ The following features are implemented in the current development version and ha
 
 These modules and improvements are part of the FlowSpace roadmap and are not yet complete:
 
-- **Analytics:** Provide meaningful productivity summaries, trends, and historical insights.
+- **Notification Center and Settings:** Centralize reminders and user preferences.
 - **Automatic Pomodoro cycle:** Optionally move between Focus, Short Break, and Long Break sessions automatically.
 - **Web Push notifications:** Deliver session-finished notifications when the browser is closed or the app is not open, using a Service Worker and Web Push setup.
-- **Notification Center and Settings:** Centralize reminders and user preferences.
 - **Cloud file storage:** Evaluate Cloudflare R2 or another object-storage service for production.
 - **Production email delivery:** Replace local Mailpit capture with a verified transactional email provider and production-ready delivery configuration.
 - **Production deployment hardening:** Secure hosting, monitoring, backups, and deployment automation.
@@ -270,6 +291,17 @@ FlowSpace/
 │   │   ├── urls.py
 │   │   └── tests.py
 │   │
+│   ├── analytics/
+│   │   ├── migrations/
+│   │   ├── __init__.py
+│   │   ├── admin.py
+│   │   ├── apps.py
+│   │   ├── models.py
+│   │   ├── serializers.py
+│   │   ├── views.py
+│   │   ├── urls.py
+│   │   └── tests.py
+│   │
 │   ├── notifications/
 │   │   ├── migrations/
 │   │   ├── models.py
@@ -298,7 +330,9 @@ FlowSpace/
 │   │   │   ├── FocusPage.jsx
 │   │   │   ├── FocusPage.css
 │   │   │   ├── GoalsPage.jsx
-│   │   │   └── GoalsPage.css
+│   │   │   ├── GoalsPage.css
+│   │   │   ├── AnalyticsPage.jsx
+│   │   │   └── AnalyticsPage.css
 │   │   │
 │   │   ├── lib/
 │   │   │   ├── api.js
@@ -349,6 +383,8 @@ Celery Beat ---> Redis ---> Celery Worker ---> Django email backend ---> Mailpit
 The backend scopes tasks, projects, documents, focus sessions, goals, and reminder records to their owning authenticated user.
 
 Project progress is calculated from assigned tasks. Goal progress is calculated from its current value and target value, while milestone completion is tracked independently.
+
+Analytics reads the user's existing task, project, focus session, and goal data. It calculates productivity summaries and daily activity without creating duplicate analytics records.
 
 The Calendar frontend combines the current user's task, project, and document API responses into a unified date-based view without introducing a duplicate calendar-event model.
 
@@ -578,6 +614,8 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | POST | `/focus/sessions/{id}/complete/` | Complete an active session |
 | POST | `/focus/sessions/{id}/cancel/` | Cancel an active session |
 
+A focus session can optionally reference a task using its `task` ID. The API exposes the task title as `task_title`. Users can only link their own tasks and access their own session records. Session status and elapsed time are controlled by the backend lifecycle actions, not by direct client-side updates.
+
 ### Goals
 
 | Method | Endpoint | Purpose |
@@ -593,9 +631,32 @@ All API routes are prefixed with `/api/v1/`. Authenticated endpoints require a v
 | PATCH | `/goals/{id}/milestones/{milestone_id}/` | Update a milestone |
 | DELETE | `/goals/{id}/milestones/{milestone_id}/` | Delete a milestone |
 
-A focus session can optionally reference a task using its `task` ID. The API exposes the task title as `task_title`. Users can only link their own tasks and access their own session records. Session status and elapsed time are controlled by the backend lifecycle actions, not by direct client-side updates.
+### Analytics
 
-A task can optionally reference a project using its `project` ID. The Task API exposes the project name as `project_name`. Project deletion leaves its tasks in place and unassigned because the task-to-project relationship uses `SET_NULL`.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/analytics/` | Retrieve the current user's productivity analytics |
+
+**Supported query parameters:**
+
+| Parameter | Supported values | Default |
+|---|---|---|
+| `period_days` | `7`, `30`, `90` | `7` |
+
+Example requests:
+
+```text
+/api/v1/analytics/
+/api/v1/analytics/?period_days=7
+/api/v1/analytics/?period_days=30
+/api/v1/analytics/?period_days=90
+```
+
+The Analytics API provides task, project, focus session, and goal statistics along with daily productivity activity for the selected period.
+
+The date-range parameter controls daily activity data. Account-wide task, project, and goal summaries are calculated using the current user's existing records. Focus summaries also include all-time and today's completed focus session statistics.
+
+Analytics endpoints only return data belonging to the authenticated user.
 
 ### Postman notes
 
@@ -628,7 +689,9 @@ A reminder log belongs to a user and is associated with exactly one task or one 
 
 ### FocusSession
 
-A focus session belongs to one user and may optionally reference one of that user's tasks. It stores the session type (`focus`, `short_break`, or `long_break`), status (`running`, `paused`, `completed`, or `cancelled`), planned duration, accumulated elapsed seconds, start time, last resume time, end time, and timestamps. The database enforces a positive planned duration and at most one running or paused session per user. Deleting a linked task leaves the session record intact and clears its task relationship.
+A focus session belongs to one user and may optionally reference one of that user's tasks. It stores the session type (`focus`, `short_break`, or `long_break`), status (`running`, `paused`, `completed`, or `cancelled`), planned duration, accumulated elapsed seconds, start time, last resume time, end time, and timestamps.
+
+The database enforces a positive planned duration and at most one running or paused session per user. Deleting a linked task leaves the session record intact and clears its task relationship.
 
 ### Goal
 
@@ -645,6 +708,17 @@ Its progress percentage is calculated from current value and target value, cappe
 A milestone belongs to one goal and stores its title, description, completion state, display order, completion timestamp, and timestamps.
 
 Milestone completion is tracked separately and does not automatically modify the goal's numerical progress. Deleting a goal also deletes its associated milestones.
+
+### Analytics
+
+Analytics does not introduce a separate database model. It aggregates existing records from the Task, Project, FocusSession, and Goal models.
+
+Daily activity is grouped by local calendar date and includes:
+
+- Tasks created.
+- Completed focus minutes.
+- Completed focus sessions.
+- Goals completed.
 
 ## Email reminder system
 
@@ -678,49 +752,57 @@ The backend and Celery Worker use `mailpit:1025` as their SMTP destination insid
 
 ## Testing
 
-### Goals API tests
+Run the Analytics API tests:
+
+```bash
+docker compose exec backend python manage.py test analytics
+```
+
+Run the Goals API tests:
 
 ```bash
 docker compose exec backend python manage.py test goals
 ```
 
-### Focus API tests
+Run the Focus API tests:
 
 ```bash
 docker compose exec backend python manage.py test focus
 ```
 
-### Notification tests
+Run the notification tests:
 
 ```bash
 docker compose exec backend python manage.py test notifications
 ```
 
-### Complete backend test suite
+Run the complete backend test suite:
 
 ```bash
 docker compose exec backend python manage.py test
 ```
 
-### Django system checks
+Run Django's system checks:
 
 ```bash
 docker compose exec backend python manage.py check
 ```
 
-### Inspect migrations
+Inspect migrations:
 
 ```bash
 docker compose exec backend python manage.py showmigrations
 ```
 
-### Frontend production build
+Build the frontend for production:
 
 ```bash
 docker compose run --rm frontend npm run build
 ```
 
-The Goals API tests and complete backend test suite have been run successfully during local development. Focus and notification tests have also been tested. Re-run the commands above after pulling changes or modifying the code.
+The Analytics API test module contains 10 tests. The latest locally reported complete backend test run after implementing Analytics passed all 68 tests. The frontend production build also completed successfully after the Analytics UI and API integration.
+
+Re-run the commands above after pulling changes or modifying the code.
 
 ## Development workflow
 

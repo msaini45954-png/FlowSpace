@@ -24,4 +24,5 @@ urlpatterns = [
     path("api/v1/", include("documents.urls")),
     path("api/v1/focus/", include("focus.urls")),
     path("api/v1/", include("goals.urls")),
+    path("api/v1/analytics/", include("analytics.urls")),
 ]

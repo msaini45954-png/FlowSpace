@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from django.conf import settings
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -12,15 +10,17 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.http import JsonResponse
-from django.middleware.csrf import get_token
-from django.views.decorators.csrf import ensure_csrf_cookie
 
-from .serializers import LoginSerializer, RegisterSerializer, UserProfileSerializer
+from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    UserProfileSerializer,
+)
 
 
 REFRESH_COOKIE_NAME = "flowspace_refresh"
@@ -29,6 +29,7 @@ REFRESH_COOKIE_PATH = "/api/v1/auth/"
 
 def _set_refresh_cookie(response, refresh_token):
     refresh_lifetime = settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
+
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=str(refresh_token),
@@ -38,6 +39,7 @@ def _set_refresh_cookie(response, refresh_token):
         samesite=settings.REFRESH_COOKIE_SAMESITE,
         path=REFRESH_COOKIE_PATH,
     )
+
     return response
 
 
@@ -47,11 +49,13 @@ def _delete_refresh_cookie(response):
         path=REFRESH_COOKIE_PATH,
         samesite=settings.REFRESH_COOKIE_SAMESITE,
     )
+
     return response
 
 
 def _auth_response(user, http_status=status.HTTP_200_OK):
     refresh = RefreshToken.for_user(user)
+
     response = Response(
         {
             "access": str(refresh.access_token),
@@ -59,6 +63,7 @@ def _auth_response(user, http_status=status.HTTP_200_OK):
         },
         status=http_status,
     )
+
     return _set_refresh_cookie(response, refresh)
 
 
@@ -66,7 +71,9 @@ def _auth_response(user, http_status=status.HTTP_200_OK):
 @ensure_csrf_cookie
 def csrf_bootstrap(request):
     """Return a masked CSRF token and ensure the matching CSRF cookie is set."""
-    return JsonResponse({"csrfToken": get_token(request)})
+    return JsonResponse({
+        "csrfToken": get_token(request)
+    })
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -79,8 +86,13 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
         user = serializer.save()
-        return _auth_response(user, http_status=status.HTTP_201_CREATED)
+
+        return _auth_response(
+            user,
+            http_status=status.HTTP_201_CREATED,
+        )
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -91,9 +103,16 @@ class LoginView(APIView):
     throttle_scope = "auth"
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data, context={"request": request})
+        serializer = LoginSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+
         serializer.is_valid(raise_exception=True)
-        return _auth_response(serializer.validated_data["user"])
+
+        return _auth_response(
+            serializer.validated_data["user"]
+        )
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -104,21 +123,52 @@ class RefreshView(APIView):
     throttle_scope = "auth_refresh"
 
     def post(self, request):
-        raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        raw_refresh = request.COOKIES.get(
+            REFRESH_COOKIE_NAME
+        )
+
         if not raw_refresh:
             return Response(
-                {"detail": "Refresh cookie is missing. Please log in again."},
+                {
+                    "detail": (
+                        "Refresh cookie is missing. "
+                        "Please log in again."
+                    )
+                },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        serializer = TokenRefreshSerializer(data={"refresh": raw_refresh})
-        serializer.is_valid(raise_exception=True)
+        serializer = TokenRefreshSerializer(
+            data={"refresh": raw_refresh}
+        )
 
-        # With rotation enabled, SimpleJWT returns a replacement refresh token.
-        # Keep it in the HttpOnly cookie; never return it in the JSON body.
-        new_refresh = serializer.validated_data.get("refresh", raw_refresh)
-        response = Response({"access": serializer.validated_data["access"]})
-        return _set_refresh_cookie(response, new_refresh)
+        try:
+            serializer.is_valid(raise_exception=True)
+
+        except TokenError:
+            return Response(
+                {
+                    "detail": (
+                        "Refresh token is invalid, expired, "
+                        "or already used. Please log in again."
+                    )
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        new_refresh = serializer.validated_data.get(
+            "refresh",
+            raw_refresh,
+        )
+
+        response = Response({
+            "access": serializer.validated_data["access"]
+        })
+
+        return _set_refresh_cookie(
+            response,
+            new_refresh,
+        )
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -127,16 +177,23 @@ class LogoutView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        raw_refresh = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        raw_refresh = request.COOKIES.get(
+            REFRESH_COOKIE_NAME
+        )
+
         if raw_refresh:
             try:
                 RefreshToken(raw_refresh).blacklist()
+
             except TokenError:
-                # Expired, invalid, or already-blacklisted refresh tokens are
-                # treated as logged out; the cookie is still cleared below.
+                # Expired, invalid, or already-blacklisted
+                # tokens are treated as logged out.
                 pass
 
-        response = Response({"detail": "Logged out successfully."})
+        response = Response({
+            "detail": "Logged out successfully."
+        })
+
         return _delete_refresh_cookie(response)
 
 
@@ -145,7 +202,10 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response({"user": UserProfileSerializer(request.user).data})
+        return Response({
+            "user": UserProfileSerializer(request.user).data
+        })
+
 
 @ensure_csrf_cookie
 def csrf_token_view(request):

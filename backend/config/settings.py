@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'notifications',
     'focus',
     'goals',
+    'analytics',
     'rest_framework',
     "corsheaders",
     "rest_framework_simplejwt.token_blacklist",

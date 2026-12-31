@@ -1,3 +1,4 @@
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1"
 ).replace(/\/+$/, "");
@@ -5,6 +6,13 @@ const API_BASE_URL = (
 let accessToken = null;
 let csrfToken = null;
 let sessionRestorePromise = null;
+let refreshPromise = null;
+let csrfPromise = null;
+
+
+// =========================================
+// RESPONSE HANDLING
+// =========================================
 
 async function parseResponse(response) {
   const text = await response.text();
@@ -32,9 +40,16 @@ async function parseResponse(response) {
 }
 
 
+// =========================================
+// API REQUEST HANDLER
+// =========================================
+
 async function request(path, options = {}, hasRetried = false) {
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers || {});
+
+  // Remember which access token was used for this request.
+  const tokenAtRequest = accessToken;
 
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -49,8 +64,8 @@ async function request(path, options = {}, hasRetried = false) {
     headers.set("X-CSRFToken", csrfToken);
   }
 
-  if (options.authenticated && accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
+  if (options.authenticated && tokenAtRequest) {
+    headers.set("Authorization", `Bearer ${tokenAtRequest}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -65,9 +80,19 @@ async function request(path, options = {}, hasRetried = false) {
           : JSON.stringify(options.body),
   });
 
-  if (response.status === 401 && options.authenticated && !hasRetried) {
+  // Retry an authenticated request after refreshing an expired token.
+  if (
+    response.status === 401 &&
+    options.authenticated &&
+    !hasRetried
+  ) {
     try {
-      await authApi.refresh();
+      // Another request may already have refreshed the token.
+      // In that case, retry using the new token without refreshing again.
+      if (!tokenAtRequest || tokenAtRequest === accessToken) {
+        await authApi.refresh();
+      }
+
       return request(path, options, true);
     } catch (error) {
       accessToken = null;
@@ -87,16 +112,39 @@ async function request(path, options = {}, hasRetried = false) {
 }
 
 
+// =========================================
+// CSRF TOKEN MANAGEMENT
+// =========================================
+
 async function ensureCsrfToken() {
-  if (csrfToken) return;
+  if (csrfToken) return csrfToken;
 
-  const data = await request("/auth/csrf/");
-  csrfToken = data.csrfToken;
+  // Prevent simultaneous CSRF bootstrap requests.
+  if (!csrfPromise) {
+    csrfPromise = (async () => {
+      const data = await request("/auth/csrf/");
 
-  if (!csrfToken) {
-    throw new Error("Unable to initialize CSRF protection.");
+      if (!data.csrfToken) {
+        throw new Error("Unable to initialize CSRF protection.");
+      }
+
+      csrfToken = data.csrfToken;
+
+      return csrfToken;
+    })();
+  }
+
+  try {
+    return await csrfPromise;
+  } finally {
+    csrfPromise = null;
   }
 }
+
+
+// =========================================
+// LOGIN AND REGISTRATION
+// =========================================
 
 async function authenticate(endpoint, credentials) {
   await ensureCsrfToken();
@@ -107,12 +155,18 @@ async function authenticate(endpoint, credentials) {
   });
 
   accessToken = data.access;
+  sessionRestorePromise = null;
 
   return {
     access: data.access,
     user: data.user,
   };
 }
+
+
+// =========================================
+// AUTHENTICATION API
+// =========================================
 
 export const authApi = {
   login(credentials) {
@@ -130,15 +184,31 @@ export const authApi = {
   },
 
   async refresh() {
-    await ensureCsrfToken();
+    // All simultaneous refresh calls share the same promise.
+    if (!refreshPromise) {
+      refreshPromise = (async () => {
+        await ensureCsrfToken();
 
-    const data = await request("/auth/refresh/", {
-      method: "POST",
-      body: {},
-    });
+        const data = await request("/auth/refresh/", {
+          method: "POST",
+          body: {},
+        });
 
-    accessToken = data.access;
-    return data.access;
+        if (!data.access) {
+          throw new Error("Unable to refresh the access token.");
+        }
+
+        accessToken = data.access;
+
+        return data.access;
+      })();
+    }
+
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
   },
 
   async logout() {
@@ -156,9 +226,16 @@ export const authApi = {
   },
 };
 
+
+// =========================================
+// TASK API
+// =========================================
+
 export const taskApi = {
   getTasks() {
-    return request("/tasks/", { authenticated: true });
+    return request("/tasks/", {
+      authenticated: true,
+    });
   },
 
   createTask(taskData) {
@@ -186,9 +263,15 @@ export const taskApi = {
 };
 
 
+// =========================================
+// PROJECT API
+// =========================================
+
 export const projectApi = {
   getProjects() {
-    return request("/projects/", { authenticated: true });
+    return request("/projects/", {
+      authenticated: true,
+    });
   },
 
   createProject(projectData) {
@@ -215,6 +298,10 @@ export const projectApi = {
   },
 };
 
+
+// =========================================
+// DOCUMENT API
+// =========================================
 
 export const documentApi = {
   getDocuments() {
@@ -253,13 +340,18 @@ export const documentApi = {
     });
   },
 
-    extractDocumentText(documentId) {
+  extractDocumentText(documentId) {
     return request(`/documents/${documentId}/ocr/`, {
       method: "POST",
       authenticated: true,
     });
   },
 };
+
+
+// =========================================
+// FOCUS API
+// =========================================
 
 export const focusApi = {
   getSessions() {
@@ -304,6 +396,11 @@ export const focusApi = {
     });
   },
 };
+
+
+// =========================================
+// GOAL API
+// =========================================
 
 export const goalApi = {
   getGoals() {
@@ -371,8 +468,24 @@ export const goalApi = {
   },
 };
 
-// Restore a previous login after the browser reloads.
-// The refresh token remains inside the backend's HttpOnly cookie.
+
+// =========================================
+// ANALYTICS API
+// =========================================
+
+export const analyticsApi = {
+  getOverview(periodDays = 7) {
+    return request(`/analytics/?period_days=${periodDays}`, {
+      authenticated: true,
+    });
+  },
+};
+
+
+// =========================================
+// SESSION RESTORATION
+// =========================================
+
 export function restoreSession() {
   if (!sessionRestorePromise) {
     sessionRestorePromise = (async () => {
