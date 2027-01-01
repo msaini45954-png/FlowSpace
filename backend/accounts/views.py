@@ -25,6 +25,7 @@ from .serializers import (
 )
 
 from .models import UserPreference
+from .throttles import LoginAccountRateThrottle
 
 REFRESH_COOKIE_NAME = "flowspace_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth/"
@@ -102,7 +103,10 @@ class RegisterView(APIView):
 class LoginView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [
+        ScopedRateThrottle,
+        LoginAccountRateThrottle,
+    ]
     throttle_scope = "auth"
 
     def post(self, request):
@@ -225,6 +229,8 @@ class MeView(APIView):
 class ChangePasswordView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_change"
 
     def post(self, request):
         serializer = ChangePasswordSerializer(

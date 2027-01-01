@@ -3,6 +3,8 @@ from django.template import response
 from django.test import TestCase
 from rest_framework.test import APIClient
 from .models import UserPreference
+from django.core.cache import cache
+from django.test import override_settings
 
 User = get_user_model()
 
@@ -355,3 +357,95 @@ class UserPreferencesEndpointTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 401)
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "flowspace-auth-throttle-tests",
+        }
+    }
+)
+class AuthThrottleRegressionTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_login_ip_throttle_ignores_rotating_forwarded_for_headers(self):
+        client = APIClient(enforce_csrf_checks=True)
+
+        csrf_response = client.get("/api/v1/auth/csrf/")
+        csrf_token = csrf_response.json()["csrfToken"]
+
+        for attempt in range(11):
+            response = client.post(
+                "/api/v1/auth/login/",
+                {
+                    "email": f"user{attempt}@example.com",
+                    "password": "Wrong-Password-93!",
+                },
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf_token,
+                HTTP_X_FORWARDED_FOR=f"198.51.100.{attempt + 1}",
+            )
+
+            if attempt < 10:
+                self.assertEqual(response.status_code, 401)
+            else:
+                self.assertEqual(response.status_code, 429)
+
+    def test_login_account_throttle_applies_across_rotating_ips(self):
+        User.objects.create_user(
+            username="throttle@example.com",
+            email="throttle@example.com",
+            password="Correct-Password-93!",
+        )
+
+        client = APIClient(enforce_csrf_checks=True)
+
+        csrf_response = client.get("/api/v1/auth/csrf/")
+        csrf_token = csrf_response.json()["csrfToken"]
+
+        for attempt in range(6):
+            response = client.post(
+                "/api/v1/auth/login/",
+                {
+                    "email": "throttle@example.com",
+                    "password": "Wrong-Password-93!",
+                },
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf_token,
+                HTTP_X_FORWARDED_FOR=f"198.51.100.{attempt + 1}",
+            )
+
+            if attempt < 5:
+                self.assertEqual(response.status_code, 401)
+            else:
+                self.assertEqual(response.status_code, 429)
+
+    def test_password_change_is_rate_limited(self):
+        user = User.objects.create_user(
+            username="password-throttle@example.com",
+            email="password-throttle@example.com",
+            password="Current-Password-93!",
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        payload = {
+            "old_password": "Wrong-Password-93!",
+            "new_password": "Updated-Strong-Password-93!",
+            "confirm_new_password": "Updated-Strong-Password-93!",
+        }
+
+        for attempt in range(6):
+            response = client.post(
+                "/api/v1/auth/change-password/",
+                payload,
+                format="json",
+            )
+
+            if attempt < 5:
+                self.assertEqual(response.status_code, 400)
+            else:
+                self.assertEqual(response.status_code, 429)
